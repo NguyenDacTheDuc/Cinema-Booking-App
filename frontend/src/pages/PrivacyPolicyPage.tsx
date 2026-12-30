@@ -39,6 +39,10 @@ const sections: LegalSection[] = [
           ))}
         </div>
         <p>
+          Khi bạn đăng nhập bằng Google, chúng tôi nhận họ tên, email và mã tài khoản Google của bạn, không nhận mật khẩu
+          Google.
+        </p>
+        <p>
           Chúng tôi <span className="font-semibold text-navy">không thu thập và không lưu trữ</span> thông tin thẻ ngân
           hàng hay tài khoản thanh toán của bạn.
         </p>
@@ -86,6 +90,7 @@ const sections: LegalSection[] = [
         <BulletList
           items={[
             'Có sự đồng ý của bạn.',
+            'Dịch vụ gửi email (Gmail của Google) nhận địa chỉ email của bạn, chỉ để gửi mã xác nhận khi đăng ký.',
             'Theo yêu cầu của cơ quan nhà nước có thẩm quyền, theo quy định của pháp luật.',
             'Để bảo vệ quyền lợi hợp pháp của khách hàng và của Cinema Booking khi có tranh chấp.',
           ]}

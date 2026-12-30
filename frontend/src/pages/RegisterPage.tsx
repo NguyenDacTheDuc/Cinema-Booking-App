@@ -3,10 +3,15 @@ import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Navigate } from 'react-router'
+import { register as startRegistration } from '../api/authApi'
 import { getErrorMessage } from '../api/axiosClient'
+import GoogleLoginButton from '../components/auth/GoogleLoginButton'
+import GoogleNextStepForm from '../components/auth/GoogleNextStepForm'
+import VerifyCodeForm from '../components/auth/VerifyCodeForm'
 import BirthDateInput from '../components/common/BirthDateInput'
 import { EyeIcon, EyeOffIcon } from '../components/icons/Icons'
 import { useAuth } from '../hooks/useAuth'
+import type { GoogleNextStep, PendingRegistration } from '../types/auth'
 import { isValidBirthDate, toIsoDate } from '../utils/birthDate'
 import { getHomePath } from '../utils/redirect'
 
@@ -36,8 +41,10 @@ const inputClass =
   'w-full rounded border border-gray-300 bg-white px-4 py-2.5 text-lg focus:border-sky focus:outline-none focus:ring-2 focus:ring-sky/40'
 
 function RegisterPage() {
-  const { user, register: registerAccount } = useAuth()
+  const { user } = useAuth()
   const [serverError, setServerError] = useState<string | null>(null)
+  const [googleStep, setGoogleStep] = useState<GoogleNextStep | null>(null)
+  const [pending, setPending] = useState<PendingRegistration | null>(null)
   const [showPassword, setShowPassword] = useState(false)
 
   const {
@@ -50,9 +57,19 @@ function RegisterPage() {
     defaultValues: { dateOfBirth: '' },
   })
 
-  // Đã đăng nhập (kể cả ngay sau khi đăng ký thành công) thì chuyển trang
+  // Đã đăng nhập (kể cả ngay sau khi xác nhận email thành công) thì chuyển trang
   if (user) {
     return <Navigate to={getHomePath(user.role)} replace />
+  }
+
+  // Đã chọn tài khoản Google nhưng còn thiếu một bước
+  if (googleStep) {
+    return <GoogleNextStepForm step={googleStep} onCancel={() => setGoogleStep(null)} />
+  }
+
+  // Đã gửi mã tới email, chờ khách nhập. Bấm Quay lại thì các ô đã điền vẫn còn
+  if (pending) {
+    return <VerifyCodeForm pending={pending} onCancel={() => setPending(null)} />
   }
 
   async function onSubmit(data: RegisterForm) {
@@ -60,7 +77,7 @@ function RegisterPage() {
     try {
       // Không gửi confirmPassword; ngày sinh đổi từ dd/mm/yyyy sang YYYY-MM-DD cho backend
       const { confirmPassword: _confirmPassword, dateOfBirth, ...rest } = data
-      await registerAccount({ ...rest, dateOfBirth: toIsoDate(dateOfBirth) ?? '' })
+      setPending(await startRegistration({ ...rest, dateOfBirth: toIsoDate(dateOfBirth) ?? '' }))
     } catch (err) {
       setServerError(getErrorMessage(err))
     }
@@ -149,6 +166,8 @@ function RegisterPage() {
           </button>
         </div>
       </form>
+
+      <GoogleLoginButton onNextStep={setGoogleStep} />
     </div>
   )
 }

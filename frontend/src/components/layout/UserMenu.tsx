@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../../hooks/useAuth'
 import UserAvatar from '../common/UserAvatar'
 import { ChevronDownIcon, LogoutIcon } from '../icons/Icons'
-import { accountMenu } from './accountMenu'
+import { getAccountMenu } from './accountMenu'
 
 // Nút tài khoản trên header: ảnh đại diện + tên, bấm vào hiện menu thả xuống
 function UserMenu() {
@@ -72,7 +72,7 @@ function UserMenu() {
           </div>
 
           <div className="py-2">
-            {accountMenu.map(({ label, to, Icon }) => (
+            {getAccountMenu(user).map(({ label, to, Icon }) => (
               <Link
                 key={to}
                 to={to}

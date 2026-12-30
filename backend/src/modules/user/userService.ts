@@ -4,10 +4,12 @@ import { UpdateUserStatusInput } from './userValidator';
 
 // Admin: danh sách tài khoản khách hàng.
 // Tài khoản admin được ẩn khỏi danh sách, và không bao giờ trả passwordHash.
+const HIDDEN_FIELDS = { passwordHash: true, googleId: true } as const;
+
 export async function getAllUsers() {
   return prisma.user.findMany({
     where: { role: 'customer' },
-    omit: { passwordHash: true },
+    omit: HIDDEN_FIELDS,
     orderBy: { id: 'asc' },
   });
 }
@@ -33,6 +35,6 @@ export async function updateUser(id: number, input: UpdateUserStatusInput) {
   return prisma.user.update({
     where: { id },
     data: { status: input.status },
-    omit: { passwordHash: true },
+    omit: HIDDEN_FIELDS,
   });
 }

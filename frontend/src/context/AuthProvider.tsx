@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import * as authApi from '../api/authApi'
 import { TOKEN_KEY } from '../api/axiosClient'
-import type { AuthResult, LoginInput, RegisterInput, User } from '../types/auth'
+import type { AuthResult, GoogleLinkInput, GoogleNextStep, GoogleRegisterInput, LoginInput, User, VerifyRegistrationInput } from '../types/auth'
 import { AuthContext } from './authContext'
 
 // Bọc toàn bộ app để mọi trang, mọi component đều biết ai đang đăng nhập
@@ -34,9 +34,25 @@ function AuthProvider({ children }: { children: ReactNode }) {
     return saveSession(await authApi.login(input))
   }
 
-  // Đăng ký xong backend trả luôn token, nên khách được đăng nhập ngay
-  async function register(input: RegisterInput) {
-    return saveSession(await authApi.register(input))
+  // Nhập đúng mã xác nhận thì backend trả luôn token, nên khách được đăng nhập ngay
+  async function verifyRegistration(input: VerifyRegistrationInput) {
+    return saveSession(await authApi.verifyRegistration(input))
+  }
+
+  // Trả về bước cần làm tiếp, hoặc null nếu đã đăng nhập xong
+  async function loginWithGoogle(credential: string): Promise<GoogleNextStep | null> {
+    const result = await authApi.googleLogin(credential)
+    if ('nextStep' in result) return { ...result, credential }
+    saveSession(result)
+    return null
+  }
+
+  async function registerWithGoogle(input: GoogleRegisterInput) {
+    return saveSession(await authApi.googleRegister(input))
+  }
+
+  async function linkGoogle(input: GoogleLinkInput) {
+    return saveSession(await authApi.googleLink(input))
   }
 
   function logout() {
@@ -44,7 +60,23 @@ function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null)
   }
 
-  return <AuthContext.Provider value={{ user, loading, login, register, logout, updateUser: setUser }}>{children}</AuthContext.Provider>
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        login,
+        verifyRegistration,
+        loginWithGoogle,
+        registerWithGoogle,
+        linkGoogle,
+        logout,
+        updateUser: setUser,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  )
 }
 
 export default AuthProvider

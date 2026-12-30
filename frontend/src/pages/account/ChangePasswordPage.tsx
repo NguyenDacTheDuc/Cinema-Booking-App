@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { changePassword } from '../../api/authApi'
 import { getErrorMessage } from '../../api/axiosClient'
 import { EyeIcon, EyeOffIcon } from '../../components/icons/Icons'
+import { useAuth } from '../../hooks/useAuth'
 
 const passwordSchema = z
   .object({
@@ -35,6 +36,7 @@ const fields = [
 ] as const
 
 function ChangePasswordPage() {
+  const { user } = useAuth()
   const [serverError, setServerError] = useState<string | null>(null)
   const [done, setDone] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
@@ -67,6 +69,16 @@ function ChangePasswordPage() {
         setServerError(message)
       }
     }
+  }
+
+  // Tài khoản tạo bằng Google không có mật khẩu để đổi
+  if (user?.hasPassword === false) {
+    return (
+      <div>
+        <h1 className="text-3xl font-bold">Đổi mật khẩu</h1>
+        <p className="mt-2 text-lg text-navy/70">Tài khoản của bạn đăng nhập bằng Google nên không có mật khẩu để đổi.</p>
+      </div>
+    )
   }
 
   return (

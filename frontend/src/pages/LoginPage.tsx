@@ -4,7 +4,10 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Link, Navigate, useLocation } from 'react-router'
 import { getErrorMessage } from '../api/axiosClient'
+import GoogleLoginButton from '../components/auth/GoogleLoginButton'
+import GoogleNextStepForm from '../components/auth/GoogleNextStepForm'
 import { useAuth } from '../hooks/useAuth'
+import type { GoogleNextStep } from '../types/auth'
 import { getHomePath } from '../utils/redirect'
 
 // Kiểm tra dữ liệu ngay trên trình duyệt trước khi gửi lên backend
@@ -22,6 +25,7 @@ function LoginPage() {
   const { user, login } = useAuth()
   const location = useLocation()
   const [serverError, setServerError] = useState<string | null>(null)
+  const [googleStep, setGoogleStep] = useState<GoogleNextStep | null>(null)
 
   const {
     register,
@@ -36,6 +40,11 @@ function LoginPage() {
   // admin vào trang quản trị, khách hàng về trang đang xem hoặc trang chủ
   if (user) {
     return <Navigate to={getHomePath(user.role, from)} replace />
+  }
+
+  // Đã chọn tài khoản Google nhưng còn thiếu một bước
+  if (googleStep) {
+    return <GoogleNextStepForm step={googleStep} onCancel={() => setGoogleStep(null)} />
   }
 
   async function onSubmit(data: LoginForm) {
@@ -84,6 +93,8 @@ function LoginPage() {
           </Link>
         </div>
       </form>
+
+      <GoogleLoginButton onNextStep={setGoogleStep} />
     </div>
   )
 }

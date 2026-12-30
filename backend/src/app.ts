@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import { DEFAULT_CORS_ORIGINS } from './config/constants';
 import { errorHandler } from './middlewares/errorHandler';
 import authRoute from './modules/auth/authRoute';
 import genreRoute from './modules/genre/genreRoute';
@@ -18,7 +19,12 @@ import dashboardRoute from './modules/dashboard/dashboardRoute';
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-app.use(cors());
+// Render đặt 1 lớp proxy trước server: tin lớp này để req.ip không phải là IP của proxy
+app.set('trust proxy', 1);
+
+// Chỉ cho phép frontend của dự án gọi API từ trình duyệt
+const corsOrigins = (process.env.CORS_ORIGINS || DEFAULT_CORS_ORIGINS).split(',').map((origin) => origin.trim());
+app.use(cors({ origin: corsOrigins }));
 app.use(helmet());
 app.use(express.json());
 app.use('/api/auth', authRoute);

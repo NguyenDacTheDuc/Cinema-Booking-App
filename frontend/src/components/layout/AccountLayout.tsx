@@ -1,7 +1,7 @@
 import { NavLink, Outlet } from 'react-router'
 import { useAuth } from '../../hooks/useAuth'
 import UserAvatar from '../common/UserAvatar'
-import { accountMenu } from './accountMenu'
+import { getAccountMenu } from './accountMenu'
 
 // Khung trang Tài khoản: menu bên trái (Vé của tôi, Hồ sơ, Đổi mật khẩu), nội dung bên phải
 function AccountLayout() {
@@ -21,7 +21,7 @@ function AccountLayout() {
 
         {/* Điện thoại: menu nằm ngang, vuốt để xem thêm. Máy tính: menu dọc */}
         <nav className="flex overflow-x-auto md:flex-col md:py-2">
-          {accountMenu.map(({ label, to, Icon }) => (
+          {getAccountMenu(user).map(({ label, to, Icon }) => (
             <NavLink
               key={to}
               to={to}
