@@ -2,6 +2,8 @@ import { Request, Response } from 'express';
 import * as bookingService from './bookingService';
 import { sendSuccess } from '../../utils/apiResponse';
 import { parseId } from '../../utils/parseId';
+import { AppError } from '../../utils/appError';
+import { bookingListQuerySchema } from './bookingValidator';
 
 export async function getSeatMap(req: Request, res: Response) {
   const showtimeId = parseId(req.params.showtimeId);
@@ -34,7 +36,12 @@ export async function getBookingById(req: Request, res: Response) {
   sendSuccess(res, booking);
 }
 
-export async function getAllBookings(_req: Request, res: Response) {
-  const bookings = await bookingService.getAllBookings();
+// Query không đi qua middleware validate (req.query trong Express 5 là chỉ đọc)
+export async function getAllBookings(req: Request, res: Response) {
+  const query = bookingListQuerySchema.safeParse(req.query);
+  if (!query.success) {
+    throw new AppError(query.error.issues.map((i) => i.message).join(', '), 400);
+  }
+  const bookings = await bookingService.getAllBookings(query.data);
   sendSuccess(res, bookings);
 }

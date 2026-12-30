@@ -32,6 +32,20 @@ export interface AdminBooking extends Booking {
   user: { id: number; email: string };
 }
 
+export interface AdminBookingQuery {
+  page: number;
+  pageSize: number;
+  search?: string; // mã đặt vé, email khách hoặc tên phim
+  status?: BookingStatus;
+}
+
+// Một trang đơn đặt vé, total và totalRevenue tính trên mọi đơn khớp bộ lọc
+export interface AdminBookingPage {
+  items: AdminBooking[];
+  total: number;
+  totalRevenue: string; // chỉ tính đơn đã xác nhận, Decimal nên là chuỗi
+}
+
 // ======================= Chọn ghế (trang mua vé) =======================
 
 export type SeatStatus = 'available' | 'locked' | 'booked';

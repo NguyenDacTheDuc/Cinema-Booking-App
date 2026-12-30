@@ -6,7 +6,9 @@ import { z } from 'zod'
 import { getErrorMessage } from '../../api/axiosClient'
 import { createCinema, deleteCinema, getAllCinemas, updateCinema } from '../../api/cinemaApi'
 import Modal from '../../components/admin/Modal'
+import Pagination from '../../components/admin/Pagination'
 import { useFetch } from '../../hooks/useFetch'
+import { usePagination } from '../../hooks/usePagination'
 import type { Cinema } from '../../types/cinema'
 
 // ======================= Form thêm / sửa =======================
@@ -109,6 +111,8 @@ function CinemaFormModal({ cinema, onClose, onSaved }: CinemaFormModalProps) {
 
 // ======================= Trang quản lý rạp =======================
 
+const PAGE_SIZE = 5
+
 function CinemaManagementPage() {
   // Tăng số này để tải lại danh sách sau khi thêm, sửa, xóa
   const [reloadKey, setReloadKey] = useState(0)
@@ -146,6 +150,7 @@ function CinemaManagementPage() {
   }
 
   const rows = cinemas ?? []
+  const { pageRows, start, pagination } = usePagination(rows, PAGE_SIZE)
 
   return (
     <div>
@@ -184,11 +189,11 @@ function CinemaManagementPage() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((cinema, index) => {
+              {pageRows.map((cinema, index) => {
                 const isActive = cinema.status === 'active'
                 return (
                   <tr key={cinema.id} className="border-t border-gray-200 hover:bg-cream">
-                    <td className="px-4 py-3">{index + 1}</td>
+                    <td className="px-4 py-3">{start + index + 1}</td>
                     <td className="px-4 py-3 font-semibold">{cinema.name}</td>
                     <td className="px-4 py-3">{cinema.address}</td>
                     <td className="px-4 py-3">
@@ -232,6 +237,8 @@ function CinemaManagementPage() {
           </table>
         )}
       </div>
+
+      <Pagination {...pagination} />
 
       {formCinema !== undefined && (
         <CinemaFormModal cinema={formCinema} onClose={() => setFormCinema(undefined)} onSaved={handleSaved} />

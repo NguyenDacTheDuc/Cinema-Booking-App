@@ -7,7 +7,9 @@ import { getErrorMessage } from '../../api/axiosClient'
 import { getAllCinemas } from '../../api/cinemaApi'
 import { createRoom, deleteRoom, getRoomsByCinema, updateRoom } from '../../api/roomApi'
 import Modal from '../../components/admin/Modal'
+import Pagination from '../../components/admin/Pagination'
 import { useFetch } from '../../hooks/useFetch'
+import { usePagination } from '../../hooks/usePagination'
 import type { Room } from '../../types/cinema'
 
 const inputClass =
@@ -215,6 +217,8 @@ function EditRoomModal({ room, onClose, onSaved }: EditRoomModalProps) {
 
 // ======================= Trang danh sách phòng của 1 rạp =======================
 
+const PAGE_SIZE = 5
+
 function CinemaRoomsPage() {
   const cinemaId = Number(useParams().cinemaId)
 
@@ -258,6 +262,7 @@ function CinemaRoomsPage() {
   }
 
   const rows = rooms ?? []
+  const { pageRows, start, pagination } = usePagination(rows, PAGE_SIZE)
 
   return (
     <div>
@@ -304,11 +309,11 @@ function CinemaRoomsPage() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((room, index) => {
+              {pageRows.map((room, index) => {
                 const isActive = room.status === 'active'
                 return (
                   <tr key={room.id} className="border-t border-gray-200 hover:bg-cream">
-                    <td className="px-4 py-3">{index + 1}</td>
+                    <td className="px-4 py-3">{start + index + 1}</td>
                     <td className="px-4 py-3 font-semibold">{room.name}</td>
                     <td className="px-4 py-3">{room._count.seats} ghế</td>
                     <td className="px-4 py-3">
@@ -352,6 +357,8 @@ function CinemaRoomsPage() {
           </table>
         )}
       </div>
+
+      <Pagination {...pagination} />
 
       {formRoom === 'new' && <CreateRoomModal cinemaId={cinemaId} onClose={() => setFormRoom(null)} onSaved={handleSaved} />}
       {formRoom !== null && formRoom !== 'new' && (

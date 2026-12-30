@@ -5,7 +5,7 @@ import { SEAT_LOCK_MINUTES, ONLINE_SALES_CUTOFF_MINUTES } from '../../config/con
 import { AppError } from '../../utils/appError';
 import { JwtPayload } from '../../utils/jwt';
 import { formatDate, formatTime, getShowtimeStartAt } from '../../utils/dateTime';
-import { LockSeatsInput, CreateBookingInput } from './bookingValidator';
+import { BookingListQuery, LockSeatsInput, CreateBookingInput } from './bookingValidator';
 
 const MS_PER_MINUTE = 60 * 1000;
 
@@ -420,11 +420,31 @@ export async function getBookingById(id: number, user: JwtPayload) {
   return formatBooking(booking);
 }
 
-// Admin: tất cả đơn đặt vé, kèm người đặt
-export async function getAllBookings() {
-  const bookings = await prisma.booking.findMany({
-    include: adminBookingInclude,
-    orderBy: { createdAt: 'desc' },
-  });
-  return bookings.map(formatBooking);
+// Admin: đơn đặt vé theo từng trang, kèm người đặt.
+// Tổng số đơn và doanh thu tính trên mọi đơn khớp bộ lọc, không chỉ trang đang xem.
+export async function getAllBookings({ page, pageSize, search, status }: BookingListQuery) {
+  // % và _ là ký tự đại diện trong LIKE, thêm \ để tìm đúng ký tự người dùng gõ
+  const contains = { contains: search.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' as const };
+  const where: Prisma.BookingWhereInput = {
+    ...(status && { status }),
+    ...(search && {
+      OR: [{ bookingCode: contains }, { user: { email: contains } }, { showtime: { movie: { title: contains } } }],
+    }),
+  };
+
+  const [bookings, total, revenue] = await Promise.all([
+    prisma.booking.findMany({
+      where,
+      include: adminBookingInclude,
+      // Thêm id để đơn tạo cùng lúc không bị lặp hoặc sót khi chuyển trang
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+    prisma.booking.count({ where }),
+    // AND: đang lọc đơn chờ thanh toán thì doanh thu là 0
+    prisma.booking.aggregate({ where: { AND: [where, { status: 'confirmed' }] }, _sum: { totalAmount: true } }),
+  ]);
+
+  return { items: bookings.map(formatBooking), total, totalRevenue: revenue._sum.totalAmount ?? '0' };
 }

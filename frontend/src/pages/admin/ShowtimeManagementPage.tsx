@@ -8,7 +8,9 @@ import { getMovies } from '../../api/movieApi'
 import { getRoomsByCinema } from '../../api/roomApi'
 import { createShowtime, deleteShowtime, getShowtimes, updateShowtime } from '../../api/showtimeApi'
 import Modal from '../../components/admin/Modal'
+import Pagination from '../../components/admin/Pagination'
 import { useFetch } from '../../hooks/useFetch'
+import { usePagination } from '../../hooks/usePagination'
 import type { Cinema } from '../../types/cinema'
 import type { Movie } from '../../types/movie'
 import type { Showtime } from '../../types/showtime'
@@ -314,6 +316,8 @@ function EditShowtimeModal({ showtime, onClose, onSaved }: EditShowtimeModalProp
 const filterClass =
   'rounded border border-gray-300 bg-white px-3 py-2 text-lg focus:border-sky focus:outline-none focus:ring-2 focus:ring-sky/40'
 
+const PAGE_SIZE = 10
+
 function ShowtimeManagementPage() {
   // Bộ lọc: mặc định xem suất chiếu hôm nay; xóa ngày thì xem tất cả từ hôm nay trở đi
   const [date, setDate] = useState(getTodayString())
@@ -372,6 +376,7 @@ function ShowtimeManagementPage() {
   }
 
   const rows = showtimes ?? []
+  const { pageRows, start, pagination } = usePagination(rows, PAGE_SIZE, `${date}|${cinemaId}|${movieId}`)
 
   return (
     <div>
@@ -440,12 +445,12 @@ function ShowtimeManagementPage() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((showtime, index) => {
+              {pageRows.map((showtime, index) => {
                 const state = getShowtimeState(showtime)
                 const style = stateStyles[state]
                 return (
                   <tr key={showtime.id} className="border-t border-gray-200 hover:bg-cream">
-                    <td className="px-4 py-3">{index + 1}</td>
+                    <td className="px-4 py-3">{start + index + 1}</td>
                     <td className="whitespace-nowrap px-4 py-3">{formatDate(showtime.showDate)}</td>
                     <td className="whitespace-nowrap px-4 py-3 font-semibold">
                       {showtime.startTime} - {showtime.endTime}
@@ -489,6 +494,8 @@ function ShowtimeManagementPage() {
           </table>
         )}
       </div>
+
+      <Pagination {...pagination} />
 
       {formShowtime === 'new' && movies && cinemas && (
         <CreateShowtimeModal

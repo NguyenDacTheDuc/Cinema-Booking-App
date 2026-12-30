@@ -1,9 +1,13 @@
 import { useState } from 'react'
 import { getErrorMessage } from '../../api/axiosClient'
 import { getUsers, updateUserStatus } from '../../api/userApi'
+import Pagination from '../../components/admin/Pagination'
 import { useFetch } from '../../hooks/useFetch'
+import { usePagination } from '../../hooks/usePagination'
 import type { User } from '../../types/auth'
 import { formatDate } from '../../utils/format'
+
+const PAGE_SIZE = 10
 
 // Admin: danh sách khách hàng, khóa hoặc mở khóa tài khoản
 function UserManagementPage() {
@@ -33,6 +37,7 @@ function UserManagementPage() {
   }
 
   const rows = (users ?? []).map((u) => changed[u.id] ?? u)
+  const { pageRows, start, pagination } = usePagination(rows, PAGE_SIZE)
 
   return (
     <div>
@@ -60,11 +65,11 @@ function UserManagementPage() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((user, index) => {
+              {pageRows.map((user, index) => {
                 const isActive = user.status === 'active'
                 return (
                   <tr key={user.id} className="border-t border-gray-200 hover:bg-cream">
-                    <td className="px-4 py-3">{index + 1}</td>
+                    <td className="px-4 py-3">{start + index + 1}</td>
                     <td className="px-4 py-3 font-semibold">{user.fullName}</td>
                     <td className="px-4 py-3">{user.email}</td>
                     <td className="px-4 py-3">{user.phone}</td>
@@ -99,6 +104,8 @@ function UserManagementPage() {
           </table>
         )}
       </div>
+
+      <Pagination {...pagination} />
     </div>
   )
 }

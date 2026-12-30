@@ -5,7 +5,9 @@ import { z } from 'zod'
 import { getErrorMessage } from '../../api/axiosClient'
 import { createGenre, deleteGenre, getAllGenres, updateGenre } from '../../api/genreApi'
 import Modal from '../../components/admin/Modal'
+import Pagination from '../../components/admin/Pagination'
 import { useFetch } from '../../hooks/useFetch'
+import { usePagination } from '../../hooks/usePagination'
 import type { AdminGenre } from '../../types/genre'
 
 // ======================= Form thêm / sửa =======================
@@ -99,6 +101,8 @@ function GenreFormModal({ genre, onClose, onSaved }: GenreFormModalProps) {
 
 // ======================= Trang quản lý thể loại =======================
 
+const PAGE_SIZE = 10
+
 function GenreManagementPage() {
   // Tăng số này để tải lại danh sách sau khi thêm, sửa, xóa
   const [reloadKey, setReloadKey] = useState(0)
@@ -136,6 +140,7 @@ function GenreManagementPage() {
   }
 
   const rows = genres ?? []
+  const { pageRows, start, pagination } = usePagination(rows, PAGE_SIZE)
 
   return (
     <div>
@@ -173,11 +178,11 @@ function GenreManagementPage() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((genre, index) => {
+              {pageRows.map((genre, index) => {
                 const isActive = genre.status === 'active'
                 return (
                   <tr key={genre.id} className="border-t border-gray-200 hover:bg-cream">
-                    <td className="px-4 py-3">{index + 1}</td>
+                    <td className="px-4 py-3">{start + index + 1}</td>
                     <td className="px-4 py-3 font-semibold">{genre.name}</td>
                     <td className="px-4 py-3">
                       <span
@@ -214,6 +219,8 @@ function GenreManagementPage() {
           </table>
         )}
       </div>
+
+      <Pagination {...pagination} />
 
       {formGenre !== undefined && (
         <GenreFormModal genre={formGenre} onClose={() => setFormGenre(undefined)} onSaved={handleSaved} />

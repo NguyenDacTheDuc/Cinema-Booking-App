@@ -6,7 +6,9 @@ import { getErrorMessage } from '../../api/axiosClient'
 import { getAllGenres } from '../../api/genreApi'
 import { createMovie, deleteMovie, getMovies, updateMovie } from '../../api/movieApi'
 import Modal from '../../components/admin/Modal'
+import Pagination from '../../components/admin/Pagination'
 import { useFetch } from '../../hooks/useFetch'
+import { usePagination } from '../../hooks/usePagination'
 import type { AdminGenre } from '../../types/genre'
 import type { Movie, MovieInput, MovieStatus } from '../../types/movie'
 import { formatDate } from '../../utils/format'
@@ -432,6 +434,8 @@ const MOVIE_STATUS_BADGES: Record<MovieStatus, { label: string; className: strin
 
 // ======================= Trang quản lý phim =======================
 
+const PAGE_SIZE = 5
+
 function MovieManagementPage() {
   // Tăng số này để tải lại danh sách sau khi thêm, sửa, xóa
   const [reloadKey, setReloadKey] = useState(0)
@@ -475,6 +479,7 @@ function MovieManagementPage() {
   // Tìm theo tên phim ngay trên trình duyệt (danh sách đã tải về đủ)
   const search = keyword.trim().toLowerCase()
   const rows = (movies ?? []).filter((movie) => movie.title.toLowerCase().includes(search))
+  const { pageRows, start, pagination } = usePagination(rows, PAGE_SIZE, search)
 
   return (
     <div>
@@ -530,11 +535,11 @@ function MovieManagementPage() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((movie, index) => {
+              {pageRows.map((movie, index) => {
                 const statusBadge = MOVIE_STATUS_BADGES[movie.status]
                 return (
                   <tr key={movie.id} className="border-t border-gray-200 hover:bg-cream">
-                    <td className="px-4 py-3">{index + 1}</td>
+                    <td className="px-4 py-3">{start + index + 1}</td>
                     <td className="px-4 py-3">
                       <div className="h-16 w-12 overflow-hidden rounded bg-gray-100">
                         {movie.posterUrl && (
@@ -590,6 +595,8 @@ function MovieManagementPage() {
           </table>
         )}
       </div>
+
+      <Pagination {...pagination} />
 
       {formMovie !== undefined && genres && (
         <MovieFormModal movie={formMovie} genres={genres} onClose={() => setFormMovie(undefined)} onSaved={handleSaved} />

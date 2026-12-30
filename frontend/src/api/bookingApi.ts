@@ -1,10 +1,10 @@
 import axiosClient from './axiosClient';
 import type { ApiResponse } from '../types/api';
-import type { AdminBooking, Booking, SeatHold, SeatMapItem } from '../types/booking';
+import type { AdminBookingPage, AdminBookingQuery, Booking, SeatHold, SeatMapItem } from '../types/booking';
 
-// Admin: toàn bộ đơn đặt vé, mới nhất trước
-export async function getAllBookings(): Promise<AdminBooking[]> {
-  const res = await axiosClient.get<ApiResponse<AdminBooking[]>>('/bookings');
+// Admin: đơn đặt vé theo từng trang, mới nhất trước
+export async function getAdminBookings(params: AdminBookingQuery): Promise<AdminBookingPage> {
+  const res = await axiosClient.get<ApiResponse<AdminBookingPage>>('/bookings', { params });
   return res.data.data;
 }
 

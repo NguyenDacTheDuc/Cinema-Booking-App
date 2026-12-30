@@ -1,6 +1,7 @@
-import { useState } from 'react'
-import { getAllBookings } from '../../api/bookingApi'
+import { useEffect, useState } from 'react'
+import { getAdminBookings } from '../../api/bookingApi'
 import Modal from '../../components/admin/Modal'
+import Pagination from '../../components/admin/Pagination'
 import { useFetch } from '../../hooks/useFetch'
 import type { AdminBooking, BookingStatus } from '../../types/booking'
 import { formatDate } from '../../utils/format'
@@ -136,29 +137,33 @@ function BookingDetailModal({ booking, onClose }: { booking: AdminBooking; onClo
 const filterClass =
   'rounded border border-gray-300 bg-white px-3 py-2 text-lg focus:border-sky focus:outline-none focus:ring-2 focus:ring-sky/40'
 
-function BookingManagementPage() {
-  const { data: bookings, loading, error } = useFetch(() => getAllBookings(), [])
+const PAGE_SIZE = 10
+const SEARCH_DELAY_MS = 400
 
-  const [search, setSearch] = useState('')
+function BookingManagementPage() {
+  const [search, setSearch] = useState('') // chữ đang gõ trong ô tìm
+  const [keyword, setKeyword] = useState('') // từ khóa đã gửi lên backend
   const [status, setStatus] = useState<BookingStatus | ''>('')
+  const [page, setPage] = useState(1)
   const [detail, setDetail] = useState<AdminBooking | null>(null)
 
-  // Lọc ngay trên trình duyệt: tìm theo mã đặt vé, email khách hoặc tên phim
-  const keyword = search.trim().toLowerCase()
-  const rows = (bookings ?? []).filter((booking) => {
-    if (status && booking.status !== status) return false
-    if (!keyword) return true
-    return (
-      booking.bookingCode.toLowerCase().includes(keyword) ||
-      booking.user.email.toLowerCase().includes(keyword) ||
-      booking.showtime.movie.title.toLowerCase().includes(keyword)
-    )
-  })
+  // Đơn đặt vé tăng mãi theo thời gian nên backend lọc và chỉ trả về từng trang
+  const { data, loading, error } = useFetch(
+    () => getAdminBookings({ page, pageSize: PAGE_SIZE, ...(keyword && { search: keyword }), ...(status && { status }) }),
+    [page, keyword, status],
+  )
+  const rows = data?.items ?? []
 
-  // Tổng tiền các đơn đang hiển thị (chỉ tính đơn đã xác nhận)
-  const totalRevenue = rows
-    .filter((booking) => booking.status === 'confirmed')
-    .reduce((sum, booking) => sum + Number(booking.totalAmount), 0)
+  // Ngừng gõ một chút mới tìm, tránh gọi API theo từng phím
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const next = search.trim()
+      if (next === keyword) return
+      setKeyword(next)
+      setPage(1)
+    }, SEARCH_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [search, keyword])
 
   return (
     <div>
@@ -176,7 +181,10 @@ function BookingManagementPage() {
         />
         <select
           value={status}
-          onChange={(e) => setStatus(e.target.value as BookingStatus | '')}
+          onChange={(e) => {
+            setStatus(e.target.value as BookingStatus | '')
+            setPage(1)
+          }}
           className={filterClass}
           aria-label="Trạng thái"
         >
@@ -184,19 +192,20 @@ function BookingManagementPage() {
           <option value="confirmed">Đã xác nhận</option>
           <option value="pending">Chờ thanh toán</option>
         </select>
-        {bookings && (
+        {data && (
           <p className="text-navy/70 sm:ml-auto">
-            {rows.length} đơn · Doanh thu <span className="font-semibold text-navy">{formatMoney(totalRevenue)}</span>
+            {data.total} đơn · Doanh thu <span className="font-semibold text-navy">{formatMoney(data.totalRevenue)}</span>
           </p>
         )}
       </div>
 
       <div className="mt-4 overflow-x-auto rounded bg-white shadow-sm">
-        {loading && <p className="p-6 text-lg text-navy/60">Đang tải...</p>}
+        {/* Chỉ hiện "Đang tải" lần đầu; khi chuyển trang vẫn giữ bảng cũ cho khỏi nháy */}
+        {loading && !data && <p className="p-6 text-lg text-navy/60">Đang tải...</p>}
         {!loading && error && <p className="p-6 text-lg text-red-600">{error}</p>}
-        {bookings && rows.length === 0 && (
+        {data && rows.length === 0 && (
           <p className="p-6 text-lg text-navy/60">
-            {bookings.length === 0 ? 'Chưa có đơn đặt vé nào.' : 'Không có đơn nào phù hợp.'}
+            {keyword || status ? 'Không có đơn nào phù hợp.' : 'Chưa có đơn đặt vé nào.'}
           </p>
         )}
 
@@ -253,6 +262,8 @@ function BookingManagementPage() {
           </table>
         )}
       </div>
+
+      <Pagination page={page} pageSize={PAGE_SIZE} total={data?.total ?? 0} onChange={setPage} />
 
       {detail && <BookingDetailModal booking={detail} onClose={() => setDetail(null)} />}
     </div>
