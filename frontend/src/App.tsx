@@ -23,6 +23,7 @@ import BookingPage from './pages/BookingPage'
 import CheckoutPage from './pages/CheckoutPage'
 import ContactPage from './pages/ContactPage'
 import ETicketPage from './pages/ETicketPage'
+import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
 import MovieDetailPage from './pages/MovieDetailPage'
@@ -52,6 +53,7 @@ function App() {
           <Route path="ticket-prices" element={<TicketPricesPage />} />
           <Route path="contact" element={<ContactPage />} />
           <Route path="login" element={<LoginPage />} />
+          <Route path="forgot-password" element={<ForgotPasswordPage />} />
           <Route path="register" element={<RegisterPage />} />
           <Route path="privacy-policy" element={<PrivacyPolicyPage />} />
           <Route path="terms" element={<TermsPage />} />

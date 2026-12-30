@@ -2,7 +2,7 @@ import { Router } from 'express';
 import * as authController from './authController';
 import { authenticate } from '../../middlewares/authenticate';
 import { googleLinkRateLimit, loginRateLimit } from '../../middlewares/loginRateLimit';
-import { registerRateLimit, resendCodeRateLimit } from '../../middlewares/registerRateLimit';
+import { passwordResetRateLimit, registerRateLimit, resendCodeRateLimit } from '../../middlewares/emailRateLimit';
 import { validate } from '../../middlewares/validate';
 import {
   registerSchema,
@@ -12,6 +12,9 @@ import {
   googleLoginSchema,
   googleRegisterSchema,
   googleLinkSchema,
+  passwordResetSchema,
+  passwordResetResendSchema,
+  passwordResetVerifySchema,
   updateProfileSchema,
   passwordChangeSchema,
 } from './authValidator';
@@ -25,6 +28,9 @@ router.post('/login', validate(loginSchema), loginRateLimit, authController.logi
 router.post('/google', validate(googleLoginSchema), authController.googleLogin);
 router.post('/google/register', validate(googleRegisterSchema), authController.googleRegister);
 router.post('/google/link', validate(googleLinkSchema), googleLinkRateLimit, authController.googleLink);
+router.post('/password-reset', validate(passwordResetSchema), passwordResetRateLimit, authController.startPasswordReset);
+router.post('/password-reset/resend', validate(passwordResetResendSchema), resendCodeRateLimit, authController.resendResetCode);
+router.post('/password-reset/verify', validate(passwordResetVerifySchema), authController.finishPasswordReset);
 router.post('/logout', authenticate, authController.logout);
 router.get('/me', authenticate, authController.getMe);
 router.put('/me', authenticate, validate(updateProfileSchema), authController.updateMe);

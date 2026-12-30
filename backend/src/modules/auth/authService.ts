@@ -17,7 +17,7 @@ export const SALT_ROUNDS = 10;
 
 // Không bao giờ trả passwordHash ra ngoài client, chỉ cho biết tài khoản có mật khẩu hay không
 function toSafeUser(user: User) {
-  const { passwordHash, googleId: _googleId, ...safeUser } = user;
+  const { passwordHash, googleId: _googleId, tokenVersion: _tokenVersion, ...safeUser } = user;
   return { ...safeUser, hasPassword: passwordHash !== null };
 }
 
@@ -26,7 +26,7 @@ export function createSession(user: User) {
   if (user.status !== 'active') {
     throw new AppError('Tài khoản đã bị khóa', 403);
   }
-  const token = signToken({ userId: user.id, role: user.role });
+  const token = signToken({ userId: user.id, role: user.role, tokenVersion: user.tokenVersion });
   return { token, user: toSafeUser(user) };
 }
 
@@ -159,7 +159,10 @@ export async function changePassword(userId: number, input: PasswordChangeInput)
   }
 
   const passwordHash = await bcrypt.hash(input.newPassword, SALT_ROUNDS);
-  await prisma.user.update({ where: { id: userId }, data: { passwordHash } });
-
-  return { message: 'Đổi mật khẩu thành công' };
+  // Tăng tokenVersion để đăng xuất các thiết bị khác, rồi cấp token mới cho thiết bị đang dùng
+  const updated = await prisma.user.update({
+    where: { id: userId },
+    data: { passwordHash, tokenVersion: { increment: 1 } },
+  });
+  return createSession(updated);
 }

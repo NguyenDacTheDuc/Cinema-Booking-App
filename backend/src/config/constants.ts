@@ -12,16 +12,17 @@ export const MAX_FAILED_LOGINS_PER_IP = 50;
 // Mã định danh của web với Google (không phải bí mật), phải giống mã ở frontend/src/utils/google.ts
 export const DEFAULT_GOOGLE_CLIENT_ID = '1077528166017-afegqub31t3v9eoq3hf0jjgu8666tc39.apps.googleusercontent.com';
 
-// Mã xác nhận email khi đăng ký
-export const CODE_VALID_MINUTES = 10;
+// Mã 6 số gửi qua email khi đăng ký và khôi phục mật khẩu.
+// Đổi CODE_VALID_MINUTES, CODE_RESEND_SECONDS thì đổi cả frontend/src/utils/verificationCode.ts
+export const CODE_VALID_MINUTES = 3;
 export const CODE_RESEND_SECONDS = 60;
-export const MAX_CODE_ATTEMPTS = 5; // số lần nhập sai cho mỗi mã
-export const MAX_CODE_SENDS = 5; // số email cho mỗi lần đăng ký, tính cả email đầu tiên
-export const REGISTRATION_KEEP_HOURS = 24; // đăng ký bỏ dở quá lâu thì xóa
+export const MAX_CODE_ATTEMPTS = 4; // số lần nhập sai cho mỗi mã
+export const MAX_CODE_SENDS = 5; // số email cho mỗi lần đăng ký hoặc khôi phục, tính cả email đầu tiên
+export const CODE_KEEP_HOURS = 24; // đăng ký, khôi phục bỏ dở quá lâu thì xóa
 
 // Giới hạn số email gửi đi, tránh bị lợi dụng để spam và hết lượt gửi trong ngày của Gmail
 export const EMAIL_WINDOW_MINUTES = 60;
-export const MAX_REGISTERS_PER_EMAIL = 5;
+export const MAX_REQUESTS_PER_EMAIL = 5; // tính riêng cho đăng ký và khôi phục mật khẩu
 export const MAX_EMAILS_PER_IP = 20;
 
 // Các trang web được phép gọi API từ trình duyệt (CORS).

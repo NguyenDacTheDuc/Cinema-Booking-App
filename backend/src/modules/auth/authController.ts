@@ -1,6 +1,8 @@
 import { Request, Response } from 'express';
 import * as authService from './authService';
+import * as passwordResetService from './passwordResetService';
 import * as registrationService from './registrationService';
+import { clearFailedLogins } from '../../middlewares/loginRateLimit';
 import { sendSuccess } from '../../utils/apiResponse';
 import { AppError } from '../../utils/appError';
 
@@ -37,6 +39,22 @@ export async function googleRegister(req: Request, res: Response) {
 export async function googleLink(req: Request, res: Response) {
   const result = await authService.googleLink(req.body);
   sendSuccess(res, result);
+}
+
+export async function startPasswordReset(req: Request, res: Response) {
+  const result = await passwordResetService.startPasswordReset(req.body);
+  sendSuccess(res, result);
+}
+
+export async function resendResetCode(req: Request, res: Response) {
+  const result = await passwordResetService.resendResetCode(req.body);
+  sendSuccess(res, result);
+}
+
+export async function finishPasswordReset(req: Request, res: Response) {
+  const { email } = await passwordResetService.finishPasswordReset(req.body);
+  clearFailedLogins(req, email);
+  sendSuccess(res, { message: 'Đổi mật khẩu thành công' });
 }
 
 export async function logout(_req: Request, res: Response) {

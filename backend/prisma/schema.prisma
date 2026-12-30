@@ -194,6 +194,23 @@ model PendingRegistration {
   @@index([createdAt])
 }
 
+// Yêu cầu khôi phục mật khẩu đang chờ nhập mã 6 số
+model PasswordReset {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        Int
+  codeHash      String   @db.VarChar(64)
+  codeExpiresAt DateTime
+  attempts      Int      @default(0)
+  sendCount     Int      @default(1)
+  lastSentAt    DateTime @default(now())
+  createdAt     DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt])
+}
+
 model User {
   id           Int        @id @default(autoincrement())
   avatar       String?    @db.VarChar(500) // nullable - chỉ thêm sau khi chỉnh sửa profile
@@ -204,9 +221,11 @@ model User {
   email        String     @unique @db.Citext
   passwordHash String?    @db.VarChar(255) // null: tài khoản tạo bằng Google, chưa có mật khẩu
   googleId     String?    @unique @db.VarChar(255) // mã tài khoản Google đã liên kết
+  tokenVersion Int        @default(0) // tăng khi đổi mật khẩu để các token cũ hết dùng được
   role         UserRole   @default(customer)
   status       EntityStatus @default(active)
 
   bookings      Booking[]
   lockedTickets Ticket[]  @relation("SeatLockedBy")
+  passwordResets PasswordReset[]
 }

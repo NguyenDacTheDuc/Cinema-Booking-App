@@ -42,10 +42,23 @@ export const updateProfileSchema = z.object({
   fullName: z.string().min(8, 'Vui lòng nhập tên đầy đủ').optional(),
 });
 
+const newPasswordSchema = z.string().min(6, 'Mật khẩu mới phải có ít nhất 6 ký tự');
+
+export const passwordResetSchema = loginSchema.pick({ email: true });
+
+export const passwordResetResendSchema = z.object({
+  resetId: z.uuid('Yêu cầu khôi phục mật khẩu không hợp lệ'),
+});
+
+export const passwordResetVerifySchema = passwordResetResendSchema.extend({
+  code: verifyRegistrationSchema.shape.code,
+  newPassword: newPasswordSchema,
+});
+
 export const passwordChangeSchema = z
   .object({
     currentPassword: z.string().min(1, 'Vui lòng nhập mật khẩu hiện tại'),
-    newPassword: z.string().min(6, 'Mật khẩu mới phải có ít nhất 6 ký tự'),
+    newPassword: newPasswordSchema,
   })
   .refine((data) => data.newPassword !== data.currentPassword, {
     message: 'Mật khẩu mới phải khác mật khẩu hiện tại',
@@ -59,5 +72,8 @@ export type LoginInput = z.infer<typeof loginSchema>;
 export type GoogleLoginInput = z.infer<typeof googleLoginSchema>;
 export type GoogleRegisterInput = z.infer<typeof googleRegisterSchema>;
 export type GoogleLinkInput = z.infer<typeof googleLinkSchema>;
+export type PasswordResetInput = z.infer<typeof passwordResetSchema>;
+export type PasswordResetResendInput = z.infer<typeof passwordResetResendSchema>;
+export type PasswordResetVerifyInput = z.infer<typeof passwordResetVerifySchema>;
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 export type PasswordChangeInput = z.infer<typeof passwordChangeSchema>;

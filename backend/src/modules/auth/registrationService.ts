@@ -1,36 +1,21 @@
-import { createHmac, randomInt, timingSafeEqual } from 'crypto';
 import bcrypt from 'bcrypt';
 import { Prisma } from '@prisma/client';
 import prisma from '../../config/prisma';
-import {
-  CODE_RESEND_SECONDS,
-  CODE_VALID_MINUTES,
-  MAX_CODE_ATTEMPTS,
-  MAX_CODE_SENDS,
-  REGISTRATION_KEEP_HOURS,
-} from '../../config/constants';
+import { CODE_KEEP_HOURS } from '../../config/constants';
 import { AppError } from '../../utils/appError';
 import { sendVerificationCode } from '../../utils/email';
+import {
+  codeAttemptUpdate,
+  codeResendUpdate,
+  codeUsedUpError,
+  createCode,
+  hoursAgo,
+  isCodeCorrect,
+  resendRefusedError,
+  wrongCodeError,
+} from '../../utils/verificationCode';
 import { createSession, SALT_ROUNDS, toDateOnly } from './authService';
 import { RegisterInput, ResendCodeInput, VerifyRegistrationInput } from './authValidator';
-
-const MS_PER_SECOND = 1000;
-const MS_PER_MINUTE = 60 * MS_PER_SECOND;
-const MS_PER_HOUR = 60 * MS_PER_MINUTE;
-
-function createCode(): string {
-  return String(randomInt(1_000_000)).padStart(6, '0');
-}
-
-// Không lưu mã gốc. Dùng HMAC với khóa bí mật vì mã chỉ có 6 số,
-// băm thường thì ai đọc được database cũng thử hết được các mã.
-function hashCode(code: string): string {
-  return createHmac('sha256', process.env.JWT_SECRET as string).update(code).digest('hex');
-}
-
-function getCodeExpiry(): Date {
-  return new Date(Date.now() + CODE_VALID_MINUTES * MS_PER_MINUTE);
-}
 
 // Bước 1: giữ tạm thông tin đăng ký và gửi mã, chưa tạo tài khoản.
 // Mỗi lần đăng ký có id riêng và mã riêng: nếu người lạ cũng đăng ký bằng email này thì mã của họ
@@ -42,10 +27,9 @@ export async function startRegistration(input: RegisterInput) {
   }
 
   // Dọn các lần đăng ký bỏ dở
-  const oldest = new Date(Date.now() - REGISTRATION_KEEP_HOURS * MS_PER_HOUR);
-  await prisma.pendingRegistration.deleteMany({ where: { createdAt: { lt: oldest } } });
+  await prisma.pendingRegistration.deleteMany({ where: { createdAt: { lt: hoursAgo(CODE_KEEP_HOURS) } } });
 
-  const code = createCode();
+  const { code, data } = createCode();
   const pending = await prisma.pendingRegistration.create({
     data: {
       email: input.email,
@@ -53,63 +37,41 @@ export async function startRegistration(input: RegisterInput) {
       fullName: input.fullName,
       phone: input.phone,
       dateOfBirth: toDateOnly(input.dateOfBirth),
-      codeHash: hashCode(code),
-      codeExpiresAt: getCodeExpiry(),
+      ...data,
     },
   });
-  await sendVerificationCode(pending.email, code, CODE_VALID_MINUTES);
+  await sendVerificationCode(pending.email, code, 'register');
 
   return { registrationId: pending.id, email: pending.email };
 }
 
 export async function resendCode(input: ResendCodeInput) {
-  const code = createCode();
-  // Điều kiện nằm ngay trong câu update để bấm nhiều lần cùng lúc cũng chỉ gửi một email
-  const { count } = await prisma.pendingRegistration.updateMany({
-    where: {
-      id: input.registrationId,
-      sendCount: { lt: MAX_CODE_SENDS },
-      lastSentAt: { lte: new Date(Date.now() - CODE_RESEND_SECONDS * MS_PER_SECOND) },
-    },
-    data: {
-      codeHash: hashCode(code),
-      codeExpiresAt: getCodeExpiry(),
-      attempts: 0,
-      lastSentAt: new Date(),
-      sendCount: { increment: 1 },
-    },
-  });
-
+  const { code, data } = createCode();
+  const { count } = await prisma.pendingRegistration.updateMany(codeResendUpdate(input.registrationId, data));
   const pending = await prisma.pendingRegistration.findUnique({ where: { id: input.registrationId } });
   if (!pending) {
     throw new AppError('Lần đăng ký này đã hết hạn, vui lòng đăng ký lại', 404);
   }
   if (count === 0) {
-    throw pending.sendCount >= MAX_CODE_SENDS
-      ? new AppError('Bạn đã yêu cầu gửi mã quá nhiều lần, vui lòng đăng ký lại sau', 429)
-      : new AppError(`Vui lòng đợi ${CODE_RESEND_SECONDS} giây giữa hai lần gửi mã`, 429);
+    throw resendRefusedError(pending.sendCount);
   }
 
-  await sendVerificationCode(pending.email, code, CODE_VALID_MINUTES);
+  await sendVerificationCode(pending.email, code, 'register');
   return { message: 'Đã gửi lại mã' };
 }
 
 // Bước 2: đúng mã thì mới tạo tài khoản, và đăng nhập luôn
 export async function verifyRegistration(input: VerifyRegistrationInput) {
-  // Tính một lần nhập trước khi so mã, để gửi nhiều request cùng lúc cũng không vượt quá số lần cho phép
-  const { count } = await prisma.pendingRegistration.updateMany({
-    where: { id: input.registrationId, attempts: { lt: MAX_CODE_ATTEMPTS }, codeExpiresAt: { gt: new Date() } },
-    data: { attempts: { increment: 1 } },
-  });
+  const { count } = await prisma.pendingRegistration.updateMany(codeAttemptUpdate(input.registrationId));
   const pending = await prisma.pendingRegistration.findUnique({ where: { id: input.registrationId } });
   if (!pending) {
     throw new AppError('Lần đăng ký này đã hết hạn, vui lòng đăng ký lại', 404);
   }
   if (count === 0) {
-    throw new AppError('Mã đã hết hạn hoặc nhập sai quá nhiều lần, vui lòng gửi lại mã mới', 400);
+    throw codeUsedUpError();
   }
-  if (!timingSafeEqual(Buffer.from(hashCode(input.code)), Buffer.from(pending.codeHash))) {
-    throw new AppError('Mã xác nhận không đúng', 400);
+  if (!isCodeCorrect(input.code, pending.codeHash)) {
+    throw wrongCodeError();
   }
 
   try {

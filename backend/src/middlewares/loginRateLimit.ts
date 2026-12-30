@@ -19,11 +19,22 @@ function createLoginLimiter(limit: number, getKey: (req: Request) => string) {
   });
 }
 
+function getAccountKey(req: Request, email: string): string {
+  return `${getClientIp(req)}|${email.toLowerCase()}`;
+}
+
+// Dò mật khẩu của một tài khoản. Tính theo cả IP lẫn email để người khác
+// cố tình nhập sai cũng không khóa được chủ tài khoản đang dùng mạng khác.
+const accountLimiter = createLoginLimiter(MAX_FAILED_LOGINS_PER_ACCOUNT, (req) => getAccountKey(req, req.body.email));
+
+// Khôi phục mật khẩu xong thì xóa số lần nhập sai trước đó, để khách đăng nhập được ngay
+export function clearFailedLogins(req: Request, email: string) {
+  accountLimiter.resetKey(getAccountKey(req, email));
+}
+
 // Đặt sau validate(loginSchema) vì cần email hợp lệ trong req.body
 export const loginRateLimit = [
-  // Dò mật khẩu của một tài khoản. Tính theo cả IP lẫn email để người khác
-  // cố tình nhập sai cũng không khóa được chủ tài khoản đang dùng mạng khác.
-  createLoginLimiter(MAX_FAILED_LOGINS_PER_ACCOUNT, (req) => `${getClientIp(req)}|${req.body.email.toLowerCase()}`),
+  accountLimiter,
   // Một máy thử lần lượt nhiều tài khoản khác nhau
   createLoginLimiter(MAX_FAILED_LOGINS_PER_IP, getClientIp),
 ];

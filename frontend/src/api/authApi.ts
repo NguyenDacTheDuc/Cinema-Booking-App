@@ -3,10 +3,12 @@ import type { ApiResponse } from '../types/api';
 import type {
   AuthResult,
   ChangePasswordInput,
+  FinishPasswordResetInput,
   GoogleLinkInput,
   GoogleNextStep,
   GoogleRegisterInput,
   LoginInput,
+  PendingPasswordReset,
   PendingRegistration,
   RegisterInput,
   UpdateProfileInput,
@@ -51,6 +53,21 @@ export async function googleLink(input: GoogleLinkInput): Promise<AuthResult> {
   return res.data.data;
 }
 
+// Khôi phục mật khẩu, bước 1: gửi mã 6 số tới email
+export async function startPasswordReset(email: string): Promise<PendingPasswordReset> {
+  const res = await axiosClient.post<ApiResponse<PendingPasswordReset>>('/auth/password-reset', { email });
+  return res.data.data;
+}
+
+export async function resendResetCode(resetId: string): Promise<void> {
+  await axiosClient.post('/auth/password-reset/resend', { resetId });
+}
+
+// Bước 2: đúng mã thì mật khẩu được đổi
+export async function finishPasswordReset(input: FinishPasswordResetInput): Promise<void> {
+  await axiosClient.post('/auth/password-reset/verify', input);
+}
+
 // Lấy thông tin người dùng đang đăng nhập (dựa vào token gắn sẵn trong axiosClient)
 export async function getMe(): Promise<User> {
   const res = await axiosClient.get<ApiResponse<User>>('/auth/me');
@@ -63,7 +80,8 @@ export async function updateMe(input: UpdateProfileInput): Promise<User> {
   return res.data.data;
 }
 
-// Đổi mật khẩu (API backend sẽ bổ sung sau)
-export async function changePassword(input: ChangePasswordInput): Promise<void> {
-  await axiosClient.put('/auth/password', input);
+// Đổi mật khẩu: các thiết bị khác bị đăng xuất, thiết bị này nhận token mới
+export async function changePassword(input: ChangePasswordInput): Promise<AuthResult> {
+  const res = await axiosClient.put<ApiResponse<AuthResult>>('/auth/password', input);
+  return res.data.data;
 }

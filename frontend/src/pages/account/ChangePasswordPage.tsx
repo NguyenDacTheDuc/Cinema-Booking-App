@@ -3,7 +3,6 @@ import axios from 'axios'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { changePassword } from '../../api/authApi'
 import { getErrorMessage } from '../../api/axiosClient'
 import { EyeIcon, EyeOffIcon } from '../../components/icons/Icons'
 import { useAuth } from '../../hooks/useAuth'
@@ -36,7 +35,7 @@ const fields = [
 ] as const
 
 function ChangePasswordPage() {
-  const { user } = useAuth()
+  const { user, changePassword } = useAuth()
   const [serverError, setServerError] = useState<string | null>(null)
   const [done, setDone] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
@@ -84,7 +83,7 @@ function ChangePasswordPage() {
   return (
     <div>
       <h1 className="text-3xl font-bold">Đổi mật khẩu</h1>
-      <p className="mt-2 text-lg text-navy/70">Mật khẩu mới phải có ít nhất 6 ký tự và khác mật khẩu hiện tại.</p>
+      <p className="mt-2 text-lg text-navy/70">Mật khẩu mới phải có ít nhất 6 ký tự và khác mật khẩu hiện tại. Các thiết bị khác sẽ phải đăng nhập lại.</p>
 
       <form
         onSubmit={handleSubmit(onSubmit)}

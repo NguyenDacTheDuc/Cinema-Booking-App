@@ -34,7 +34,8 @@ function LoginPage() {
   } = useForm<LoginForm>({ resolver: zodResolver(loginSchema) })
 
   // Trang đang định mở trước khi bị chuyển tới đây vì chưa đăng nhập (nếu có)
-  const from = (location.state as { from?: string } | null)?.from
+  // và thông báo khi vừa khôi phục mật khẩu xong
+  const { from, notice } = (location.state as { from?: string; notice?: string } | null) ?? {}
 
   // Đã đăng nhập (kể cả ngay sau khi bấm Đăng nhập thành công):
   // admin vào trang quản trị, khách hàng về trang đang xem hoặc trang chủ
@@ -60,6 +61,7 @@ function LoginPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-12">
       <h1 className="text-center text-5xl">Đăng nhập</h1>
+      {notice && <p className="mt-4 text-center text-lg text-green-700">{notice}</p>}
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-8 space-y-6">
         <div>

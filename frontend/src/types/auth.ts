@@ -39,6 +39,18 @@ export interface VerifyRegistrationInput {
   code: string;
 }
 
+// Khôi phục mật khẩu: backend đã gửi mã 6 số tới email
+export interface PendingPasswordReset {
+  resetId: string;
+  email: string;
+}
+
+export interface FinishPasswordResetInput {
+  resetId: string;
+  code: string;
+  newPassword: string;
+}
+
 // Đăng nhập, đăng ký thành công đều trả về token kèm thông tin người dùng
 export interface AuthResult {
   token: string;

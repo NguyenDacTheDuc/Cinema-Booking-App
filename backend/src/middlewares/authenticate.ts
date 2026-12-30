@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import prisma from '../config/prisma';
-import { verifyToken, JwtPayload } from '../utils/jwt';
+import { isTokenCurrent, verifyToken, JwtPayload } from '../utils/jwt';
 import { AppError } from '../utils/appError';
 
 export async function authenticate(req: Request, _res: Response, next: NextFunction) {
@@ -27,7 +27,7 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
   // - Role lấy từ database nên đổi quyền là có hiệu lực ngay
   const user = await prisma.user.findUnique({
     where: { id: payload.userId },
-    select: { id: true, role: true, status: true },
+    select: { id: true, role: true, status: true, tokenVersion: true },
   });
 
   if (!user) {
@@ -35,6 +35,9 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
   }
   if (user.status !== 'active') {
     throw new AppError('Tài khoản đã bị khóa', 403);
+  }
+  if (!isTokenCurrent(payload, user.tokenVersion)) {
+    throw new AppError('Mật khẩu đã được thay đổi, vui lòng đăng nhập lại', 401);
   }
 
   req.user = { userId: user.id, role: user.role };

@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import prisma from '../config/prisma';
-import { verifyToken } from '../utils/jwt';
+import { isTokenCurrent, verifyToken } from '../utils/jwt';
 
 // Đăng nhập không bắt buộc (dùng cho route công khai):
 // - Có token hợp lệ: gắn req.user giống authenticate
@@ -17,9 +17,9 @@ export async function optionalAuthenticate(req: Request, _res: Response, next: N
     const payload = verifyToken(token);
     const user = await prisma.user.findUnique({
       where: { id: payload.userId },
-      select: { id: true, role: true, status: true },
+      select: { id: true, role: true, status: true, tokenVersion: true },
     });
-    if (user && user.status === 'active') {
+    if (user && user.status === 'active' && isTokenCurrent(payload, user.tokenVersion)) {
       req.user = { userId: user.id, role: user.role };
     }
   } catch {

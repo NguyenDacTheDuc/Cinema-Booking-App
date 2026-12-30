@@ -1,3 +1,4 @@
+import { CODE_VALID_MINUTES } from '../config/constants';
 import { AppError } from './appError';
 
 // Gửi bằng Gmail của rạp qua Gmail API (HTTPS) thay vì SMTP, vì gói miễn phí của Render chặn các cổng SMTP
@@ -66,7 +67,17 @@ function buildMessage(from: string, to: string, subject: string, html: string): 
   return Buffer.from(message).toString('base64url');
 }
 
-export async function sendVerificationCode(email: string, code: string, validMinutes: number) {
+// Nội dung thư theo mục đích gửi mã
+const PURPOSES = {
+  register: { action: 'đăng ký tài khoản', ignore: 'Nếu bạn không đăng ký tài khoản, hãy bỏ qua email này.' },
+  reset: {
+    action: 'khôi phục mật khẩu',
+    ignore: 'Nếu bạn không yêu cầu, hãy bỏ qua email này. Mật khẩu của bạn vẫn được giữ nguyên.',
+  },
+};
+
+export async function sendVerificationCode(email: string, code: string, purpose: keyof typeof PURPOSES) {
+  const { action, ignore } = PURPOSES[purpose];
   const config = getGmailConfig();
 
   if (!config) {
@@ -82,10 +93,10 @@ export async function sendVerificationCode(email: string, code: string, validMin
 
   const html = `
     <div style="font-family:Arial,sans-serif;font-size:16px;color:#1c2b4a">
-      <p>Mã xác nhận đăng ký tài khoản ${SENDER_NAME} của bạn là:</p>
+      <p>Mã xác nhận ${action} ${SENDER_NAME} của bạn là:</p>
       <p style="font-size:32px;font-weight:bold;letter-spacing:6px">${code}</p>
-      <p>Mã có hiệu lực trong ${validMinutes} phút. Không chia sẻ mã này cho bất kỳ ai.</p>
-      <p>Nếu bạn không đăng ký tài khoản, hãy bỏ qua email này.</p>
+      <p>Mã có hiệu lực trong ${CODE_VALID_MINUTES} phút. Không chia sẻ mã này cho bất kỳ ai.</p>
+      <p>${ignore}</p>
     </div>`;
 
   try {

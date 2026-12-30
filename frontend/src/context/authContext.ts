@@ -1,5 +1,5 @@
 import { createContext } from 'react';
-import type { GoogleLinkInput, GoogleNextStep, GoogleRegisterInput, LoginInput, User, VerifyRegistrationInput } from '../types/auth';
+import type { ChangePasswordInput, GoogleLinkInput, GoogleNextStep, GoogleRegisterInput, LoginInput, User, VerifyRegistrationInput } from '../types/auth';
 
 export interface AuthContextValue {
   user: User | null; // null: chưa đăng nhập
@@ -9,6 +9,7 @@ export interface AuthContextValue {
   loginWithGoogle: (credential: string) => Promise<GoogleNextStep | null>; // null: đã đăng nhập xong
   registerWithGoogle: (input: GoogleRegisterInput) => Promise<User>;
   linkGoogle: (input: GoogleLinkInput) => Promise<User>;
+  changePassword: (input: ChangePasswordInput) => Promise<User>;
   logout: () => void;
   updateUser: (user: User) => void;
 }

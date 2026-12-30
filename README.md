@@ -12,13 +12,6 @@ The backend is a REST API built with **Express 5, TypeScript, Prisma and MySQL**
 ![React](https://img.shields.io/badge/React_19-61DAFB?logo=react&logoColor=black)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?logo=tailwindcss&logoColor=white)
 
-<!--
-## Screenshots
-Add 2–3 screenshots to docs/screenshots/ and remove this comment, for example:
-![Seat selection](docs/screenshots/seat-map.png)
-![Admin dashboard](docs/screenshots/dashboard.png)
--->
-
 ## Features
 
 ### Customers

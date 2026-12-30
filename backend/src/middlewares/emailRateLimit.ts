@@ -1,6 +1,6 @@
 import { Request } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import { EMAIL_WINDOW_MINUTES, MAX_EMAILS_PER_IP, MAX_REGISTERS_PER_EMAIL } from '../config/constants';
+import { EMAIL_WINDOW_MINUTES, MAX_EMAILS_PER_IP, MAX_REQUESTS_PER_EMAIL } from '../config/constants';
 import { getClientIp } from '../utils/clientIp';
 
 const MS_PER_MINUTE = 60 * 1000;
@@ -16,13 +16,16 @@ function createEmailLimiter(limit: number, getKey: (req: Request) => string) {
   });
 }
 
-// Đăng ký và gửi lại mã dùng chung một bộ đếm theo IP
+// Đăng ký, khôi phục mật khẩu và gửi lại mã dùng chung một bộ đếm theo IP
 const ipLimiter = createEmailLimiter(MAX_EMAILS_PER_IP, getClientIp);
 
-// Đặt sau validate(registerSchema) vì cần email hợp lệ trong req.body
+const getEmail = (req: Request): string => req.body.email.toLowerCase();
+
+// Đặt sau validate vì cần email hợp lệ trong req.body
 export const registerRateLimit = [
   ipLimiter,
   // Không cho người lạ gửi liên tục vào hộp thư của một người
-  createEmailLimiter(MAX_REGISTERS_PER_EMAIL, (req) => req.body.email.toLowerCase()),
+  createEmailLimiter(MAX_REQUESTS_PER_EMAIL, getEmail),
 ];
+export const passwordResetRateLimit = [ipLimiter, createEmailLimiter(MAX_REQUESTS_PER_EMAIL, getEmail)];
 export const resendCodeRateLimit = ipLimiter;
