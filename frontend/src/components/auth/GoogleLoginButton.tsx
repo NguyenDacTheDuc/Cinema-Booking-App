@@ -1,73 +1,61 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { getErrorMessage } from '../../api/axiosClient'
 import { useAuth } from '../../hooks/useAuth'
 import type { GoogleNextStep } from '../../types/auth'
-import { GOOGLE_CLIENT_ID, loadGoogle } from '../../utils/google'
+import { loadGoogle, requestGoogleToken } from '../../utils/google'
+import { GoogleIcon } from '../icons/Icons'
 
 interface GoogleLoginButtonProps {
   // Gọi khi chưa đăng nhập được ngay: cần điền thêm thông tin hoặc nhập mật khẩu để liên kết
   onNextStep: (step: GoogleNextStep) => void
+  // Trang bên ngoài hiện lỗi chung chỗ với lỗi của form
+  onError: (message: string | null) => void
 }
 
-// Nút do Google vẽ, đặt dưới form ở trang Đăng nhập và Đăng ký
-function GoogleLoginButton({ onNextStep }: GoogleLoginButtonProps) {
+// Đặt cùng hàng với nút Đăng nhập / Đăng ký
+function GoogleLoginButton({ onNextStep, onError }: GoogleLoginButtonProps) {
   const { loginWithGoogle } = useAuth()
-  const containerRef = useRef<HTMLDivElement>(null)
-  const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
 
-  async function handleCredential(credential: string) {
-    setError(null)
+  // Tải sẵn script khi mở trang: nếu bấm nút mới tải thì cửa sổ mở trễ, dễ bị trình duyệt chặn.
+  // Tải lỗi thì bỏ qua, lúc bấm nút sẽ thử lại và báo lỗi
+  useEffect(() => {
+    loadGoogle().catch(() => {})
+  }, [])
+
+  async function handleClick() {
+    onError(null)
     setLoading(true)
     try {
+      let credential: string | null
+      try {
+        credential = await requestGoogleToken(await loadGoogle())
+      } catch {
+        onError('Không mở được cửa sổ Google. Vui lòng cho phép cửa sổ bật lên (popup) rồi thử lại')
+        return
+      }
+      if (!credential) return
+
       // Đăng nhập được luôn thì user có giá trị, trang bên ngoài tự chuyển trang
       const step = await loginWithGoogle(credential)
       if (step) onNextStep(step)
     } catch (err) {
-      setError(getErrorMessage(err))
+      onError(getErrorMessage(err))
     } finally {
       setLoading(false)
     }
   }
 
-  // Nút Google chỉ được cài một lần, nên qua ref này nó luôn gọi hàm của lần render mới nhất
-  const handlerRef = useRef(handleCredential)
-  useEffect(() => {
-    handlerRef.current = handleCredential
-  })
-
-  useEffect(() => {
-    let cancelled = false
-    loadGoogle()
-      .then((google) => {
-        const container = containerRef.current
-        if (cancelled || !container) return
-        google.initialize({
-          client_id: GOOGLE_CLIENT_ID,
-          callback: ({ credential }) => void handlerRef.current(credential),
-        })
-        google.renderButton(container, { theme: 'outline', size: 'large', text: 'continue_with', locale: 'vi', width: 280 })
-      })
-      .catch(() => {
-        if (!cancelled) setError('Không tải được nút đăng nhập Google, vui lòng tải lại trang')
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
   return (
-    <div className="mt-8">
-      <div className="flex items-center gap-4 text-navy/60">
-        <span className="h-px flex-1 bg-gray-300" />
-        hoặc
-        <span className="h-px flex-1 bg-gray-300" />
-      </div>
-      {/* Giữ sẵn chiều cao để trang không bị giật khi nút hiện ra */}
-      <div ref={containerRef} className="mt-6 flex min-h-11 justify-center" />
-      {loading && <p className="mt-3 text-center text-navy/70">Đang đăng nhập...</p>}
-      {error && <p className="mt-3 text-center text-red-600">{error}</p>}
-    </div>
+    <button
+      type="button"
+      onClick={handleClick}
+      disabled={loading}
+      className="flex items-center gap-2 rounded border border-gray-300 bg-white px-4 py-2.5 text-lg transition hover:bg-gray-100 disabled:opacity-60"
+    >
+      <GoogleIcon className="size-6" />
+      {loading ? 'Đang xử lý...' : 'Google'}
+    </button>
   )
 }
 

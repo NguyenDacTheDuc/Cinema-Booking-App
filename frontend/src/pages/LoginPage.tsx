@@ -81,20 +81,22 @@ function LoginPage() {
         {serverError && <p className="text-center text-red-600">{serverError}</p>}
 
         <div className="flex flex-col items-center gap-3">
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="rounded bg-title px-6 py-2.5 text-lg font-semibold text-white transition hover:bg-navy disabled:opacity-60"
-          >
-            {isSubmitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="rounded bg-title px-6 py-2.5 text-lg font-semibold text-white transition hover:bg-navy disabled:opacity-60"
+            >
+              {isSubmitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
+            </button>
+            <span className="text-navy/60">hoặc</span>
+            <GoogleLoginButton onNextStep={setGoogleStep} onError={setServerError} />
+          </div>
           <Link to="/forgot-password" className="text-lg text-title hover:underline">
             Khôi phục mật khẩu
           </Link>
         </div>
       </form>
-
-      <GoogleLoginButton onNextStep={setGoogleStep} />
     </div>
   )
 }

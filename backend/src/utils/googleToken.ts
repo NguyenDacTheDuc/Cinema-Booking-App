@@ -1,9 +1,10 @@
-import { OAuth2Client, TokenPayload } from 'google-auth-library';
 import { DEFAULT_GOOGLE_CLIENT_ID } from '../config/constants';
 import { AppError } from './appError';
 
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || DEFAULT_GOOGLE_CLIENT_ID;
-const client = new OAuth2Client();
+const TOKEN_INFO_URL = 'https://oauth2.googleapis.com/tokeninfo';
+const USER_INFO_URL = 'https://openidconnect.googleapis.com/v1/userinfo';
+const TIMEOUT_MS = 10_000;
 
 export interface GoogleProfile {
   googleId: string;
@@ -11,22 +12,39 @@ export interface GoogleProfile {
   fullName: string;
 }
 
-// Kiểm tra mã đăng nhập (ID token) mà nút Google gửi về: đúng chữ ký của Google,
-// cấp cho đúng web này (audience) và còn hạn. Chỉ tin thông tin lấy ra từ mã này,
-// không tin email do frontend tự gửi lên.
-export async function verifyGoogleToken(credential: string): Promise<GoogleProfile> {
-  let payload: TokenPayload | undefined;
+async function askGoogle<T>(url: string, init: RequestInit): Promise<T> {
+  let res: Response;
   try {
-    const ticket = await client.verifyIdToken({ idToken: credential, audience: GOOGLE_CLIENT_ID });
-    payload = ticket.getPayload();
+    res = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch (err) {
-    // Ghi lại lý do để phân biệt mã sai/hết hạn với việc không kết nối được tới Google
-    console.error('Không xác minh được mã Google:', err instanceof Error ? err.message.split('\n')[0]?.slice(0, 80) : 'không rõ');
+    console.error('Không kết nối được tới Google:', err instanceof Error ? err.message : 'không rõ');
+    throw new AppError('Chưa kết nối được tới Google, vui lòng thử lại sau', 503);
+  }
+  // Google trả lỗi 4xx khi mã sai, đã hết hạn hoặc bị thu hồi
+  if (!res.ok) {
+    throw new AppError('Phiên đăng nhập Google không hợp lệ hoặc đã hết hạn, vui lòng thử lại', 401);
+  }
+  return (await res.json()) as T;
+}
+
+// Hỏi Google xem mã đăng nhập (access token) frontend gửi lên là của ai.
+// Chỉ tin thông tin Google trả về, không tin email do frontend tự gửi lên.
+export async function verifyGoogleToken(credential: string): Promise<GoogleProfile> {
+  // Bắt buộc kiểm tra mã được cấp cho đúng web này (aud). Nếu bỏ qua, một web khác có nút Google
+  // có thể lấy mã của khách bên họ để đăng nhập vào tài khoản của khách đó ở đây.
+  const token = await askGoogle<{ aud?: string }>(TOKEN_INFO_URL, {
+    method: 'POST',
+    body: new URLSearchParams({ access_token: credential }),
+  });
+  if (token.aud !== GOOGLE_CLIENT_ID) {
     throw new AppError('Phiên đăng nhập Google không hợp lệ hoặc đã hết hạn, vui lòng thử lại', 401);
   }
 
-  if (!payload?.email || !payload.email_verified) {
+  const profile = await askGoogle<{ sub?: string; email?: string; email_verified?: boolean; name?: string }>(USER_INFO_URL, {
+    headers: { Authorization: `Bearer ${credential}` },
+  });
+  if (!profile.sub || !profile.email || profile.email_verified !== true) {
     throw new AppError('Email của tài khoản Google này chưa được xác minh', 401);
   }
-  return { googleId: payload.sub, email: payload.email, fullName: payload.name ?? '' };
+  return { googleId: profile.sub, email: profile.email, fullName: profile.name ?? '' };
 }

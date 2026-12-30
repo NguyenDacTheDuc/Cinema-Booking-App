@@ -1,4 +1,4 @@
-// Nút đăng nhập Google (Google Identity Services): https://developers.google.com/identity/gsi/web
+// Cửa sổ đăng nhập Google cho nút tự thiết kế: https://developers.google.com/identity/oauth2/web/guides/use-token-model
 
 // Mã định danh của web với Google (không phải bí mật), phải giống mã ở backend/src/config/constants.ts
 export const GOOGLE_CLIENT_ID = '1077528166017-afegqub31t3v9eoq3hf0jjgu8666tc39.apps.googleusercontent.com';
@@ -6,31 +6,52 @@ export const GOOGLE_CLIENT_ID = '1077528166017-afegqub31t3v9eoq3hf0jjgu8666tc39.
 const SCRIPT_URL = 'https://accounts.google.com/gsi/client';
 
 // Chỉ khai báo những phần dự án dùng tới
-interface GoogleAccountsId {
-  initialize: (config: { client_id: string; callback: (response: { credential: string }) => void }) => void;
-  renderButton: (parent: HTMLElement, options: Record<string, string | number>) => void;
+interface GoogleOAuth {
+  initTokenClient: (config: {
+    client_id: string;
+    scope: string;
+    prompt: string;
+    callback: (response: { access_token?: string }) => void;
+    error_callback: (error: { type: string }) => void;
+  }) => { requestAccessToken: () => void };
 }
 
 declare global {
   interface Window {
-    google?: { accounts: { id: GoogleAccountsId } };
+    google?: { accounts: { oauth2: GoogleOAuth } };
   }
 }
 
-let loading: Promise<GoogleAccountsId> | null = null;
+let loading: Promise<GoogleOAuth> | null = null;
 
 // Tải script của Google, chỉ tải một lần dù mở trang đăng nhập nhiều lần
-export function loadGoogle(): Promise<GoogleAccountsId> {
-  loading ??= new Promise<GoogleAccountsId>((resolve, reject) => {
+export function loadGoogle(): Promise<GoogleOAuth> {
+  loading ??= new Promise<GoogleOAuth>((resolve, reject) => {
     const script = document.createElement('script');
     script.src = SCRIPT_URL;
     script.async = true;
-    script.onload = () => (window.google ? resolve(window.google.accounts.id) : reject(new Error('Không tải được Google')));
+    script.onload = () => (window.google ? resolve(window.google.accounts.oauth2) : reject(new Error('Không tải được Google')));
     script.onerror = () => reject(new Error('Không tải được Google'));
     document.head.appendChild(script);
   }).catch((err) => {
-    loading = null; // lần mở trang sau được thử tải lại
+    loading = null; // lần sau được thử tải lại
     throw err;
   });
   return loading;
+}
+
+// Mở cửa sổ chọn tài khoản Google. Trả về mã đăng nhập, hoặc null nếu khách đóng cửa sổ hay không đồng ý
+export function requestGoogleToken(google: GoogleOAuth): Promise<string | null> {
+  return new Promise((resolve, reject) => {
+    google
+      .initTokenClient({
+        client_id: GOOGLE_CLIENT_ID,
+        scope: 'openid email profile',
+        prompt: 'select_account', // luôn cho chọn tài khoản, phòng khi dùng chung máy
+        callback: (response) => resolve(response.access_token ?? null),
+        error_callback: (error) =>
+          error.type === 'popup_closed' ? resolve(null) : reject(new Error('Trình duyệt đã chặn cửa sổ Google')),
+      })
+      .requestAccessToken();
+  });
 }

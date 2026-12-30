@@ -27,7 +27,6 @@
     "dotenv": "^18.0.1",
     "express": "^5.2.1",
     "express-rate-limit": "^8.7.6",
-    "google-auth-library": "^11.4.1",
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.3",
     "prisma": "^6.19.3",

@@ -156,7 +156,7 @@ function RegisterPage() {
 
         {serverError && <p className="text-center text-red-600">{serverError}</p>}
 
-        <div className="text-center">
+        <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
           <button
             type="submit"
             disabled={isSubmitting}
@@ -164,10 +164,10 @@ function RegisterPage() {
           >
             {isSubmitting ? 'Đang đăng ký...' : 'Đăng ký'}
           </button>
+          <span className="text-navy/60">hoặc</span>
+          <GoogleLoginButton onNextStep={setGoogleStep} onError={setServerError} />
         </div>
       </form>
-
-      <GoogleLoginButton onNextStep={setGoogleStep} />
     </div>
   )
 }

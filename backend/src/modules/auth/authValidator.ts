@@ -23,9 +23,9 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Vui lòng nhập mật khẩu'),
 });
 
-// credential: mã đăng nhập (ID token) do nút Google trả về
+// credential: mã đăng nhập (access token) do cửa sổ Google trả về. Chỉ nhận ký tự của token vì mã được đưa vào header
 export const googleLoginSchema = z.object({
-  credential: z.string().min(1, 'Thiếu mã đăng nhập Google'),
+  credential: z.string().regex(/^[\w.~+/=-]+$/, 'Mã đăng nhập Google không hợp lệ'),
 });
 
 export const googleRegisterSchema = googleLoginSchema.extend(
