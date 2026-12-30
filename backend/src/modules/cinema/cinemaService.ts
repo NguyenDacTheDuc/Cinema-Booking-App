@@ -71,7 +71,7 @@ export async function deleteCinema(id: number) {
         throw new AppError('Không tìm thấy rạp', 404);
       }
       // P2003: vi phạm khóa ngoại, rạp đang có phòng chiếu
-      // (quan hệ Room - Cinema là Restrict nên database tự chặn xóa)
+      // (quan hệ Room - Cinema là NoAction nên database tự chặn xóa)
       if (err.code === 'P2003') {
         throw new AppError('Rạp đang có phòng chiếu, hãy chuyển sang inactive thay vì xóa', 409);
       }

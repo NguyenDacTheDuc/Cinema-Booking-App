@@ -132,7 +132,7 @@ export async function updateRoom(id: number, input: UpdateRoomInput) {
 
 export async function deleteRoom(id: number) {
   try {
-    // Xóa toàn bộ ghế trước rồi mới xóa phòng (quan hệ Seat - Room là Restrict).
+    // Xóa toàn bộ ghế trước rồi mới xóa phòng (quan hệ Seat - Room là NoAction).
     // Gói chung 1 transaction: nếu phòng đã từng có suất chiếu thì database chặn
     // (Showtime và Ticket tham chiếu tới phòng/ghế), các ghế vừa xóa được khôi phục lại.
     await prisma.$transaction([prisma.seat.deleteMany({ where: { roomId: id } }), prisma.room.delete({ where: { id } })]);

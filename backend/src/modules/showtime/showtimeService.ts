@@ -322,7 +322,7 @@ export async function updateShowtime(id: number, input: UpdateShowtimeInput) {
 
 export async function deleteShowtime(id: number) {
   try {
-    // Xóa toàn bộ vé trước rồi mới xóa suất chiếu (quan hệ Ticket - Showtime là Restrict).
+    // Xóa toàn bộ vé trước rồi mới xóa suất chiếu (quan hệ Ticket - Showtime là NoAction).
     // Gói chung 1 transaction: nếu đã có đơn đặt vé thì database chặn xóa suất chiếu
     // (Booking tham chiếu tới Showtime), các vé vừa xóa được khôi phục lại.
     await prisma.$transaction([prisma.ticket.deleteMany({ where: { showtimeId: id } }), prisma.showtime.delete({ where: { id } })]);
