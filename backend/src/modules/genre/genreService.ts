@@ -64,7 +64,7 @@ export async function deleteGenre(id: number) {
         throw new AppError('Không tìm thấy thể loại', 404);
       }
       // P2003: vi phạm khóa ngoại, thể loại đang được phim sử dụng
-      // (quan hệ MovieGenre mặc định Restrict nên database tự chặn xóa)
+      // (quan hệ MovieGenre là NoAction nên database tự chặn xóa)
       if (err.code === 'P2003') {
         throw new AppError('Thể loại đang được phim sử dụng, hãy chuyển sang inactive thay vì xóa', 409);
       }

@@ -62,7 +62,7 @@ export async function deleteSeatType(id: number) {
         throw new AppError('Không tìm thấy loại ghế', 404);
       }
       // P2003: vi phạm khóa ngoại, loại ghế đang được ghế trong phòng chiếu sử dụng
-      // (quan hệ Seat - SeatType là Restrict nên database tự chặn xóa)
+      // (quan hệ Seat - SeatType là NoAction nên database tự chặn xóa)
       if (err.code === 'P2003') {
         throw new AppError('Loại ghế đang được sử dụng, hãy đổi loại cho các ghế đó trước khi xóa', 409);
       }

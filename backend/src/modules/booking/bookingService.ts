@@ -271,7 +271,7 @@ export async function lockSeats(userId: number, showtimeId: number, input: LockS
 
       // 2. Giữ ghế bằng 1 câu UPDATE có điều kiện: chỉ đổi những vé còn trống
       //    hoặc đang bị giữ nhưng đã hết hạn.
-      //    Khi 2 người tranh cùng 1 ghế, MySQL (InnoDB) khóa dòng vé cho người đến trước;
+      //    Khi 2 người tranh cùng 1 ghế, PostgreSQL khóa dòng vé cho người đến trước;
       //    người đến sau phải chờ người trước commit, rồi đọc lại dữ liệu mới nhất,
       //    thấy vé đã bị giữ nên không khớp điều kiện và không đổi được vé đó.
       const { count } = await tx.ticket.updateMany({

@@ -3,6 +3,7 @@ import prisma from '../../config/prisma';
 import { AppError } from '../../utils/appError';
 import { CreateMovieInput, UpdateMovieInput } from './movieValidator';
 import { getTodayDate } from '../../utils/getTodayDate';
+import { toSearchText } from '../../utils/searchText';
 
 // Kèm danh sách thể loại (chỉ lấy id, name) mỗi khi trả phim về
 const movieInclude = {
@@ -10,6 +11,7 @@ const movieInclude = {
     select: {
       genre: { select: { id: true, name: true } },
     },
+    orderBy: { genreId: 'asc' },
   },
 } satisfies Prisma.MovieInclude;
 
@@ -69,15 +71,19 @@ export async function getMovies(filter: MovieFilter) {
     // Phía khách hàng: ẩn phim đã chiếu
     where.status = { not: 'ended' };
   }
-  // MySQL collation utf8mb4_0900_ai_ci nên contains đã không phân biệt hoa thường
-  if (filter.search !== undefined) where.title = { contains: filter.search };
   if (filter.genreId !== undefined) where.genres = { some: { genreId: filter.genreId } };
 
-  return prisma.movie.findMany({
+  const movies = await prisma.movie.findMany({
     where,
     include: movieInclude,
     orderBy: { id: 'desc' },
   });
+  if (filter.search === undefined) return movies;
+
+  // PostgreSQL phân biệt hoa thường và dấu tiếng Việt khi tìm kiếm, nên lọc tên phim tại đây
+  // để gõ "lat mat" vẫn ra "Lật Mặt" (số phim của rạp ít nên không ảnh hưởng tốc độ)
+  const keyword = toSearchText(filter.search);
+  return movies.filter((movie) => toSearchText(movie.title).includes(keyword));
 }
 
 export async function getMovieById(id: number) {
@@ -185,7 +191,7 @@ export async function updateMovie(id: number, input: UpdateMovieInput) {
 
 export async function deleteMovie(id: number) {
   try {
-    // Phải xóa các dòng MovieGenre trước vì quan hệ là Restrict.
+    // Phải xóa các dòng MovieGenre trước vì quan hệ là NoAction.
     // Gói chung 1 transaction: nếu xóa phim thất bại (còn Showtime)
     // thì các dòng MovieGenre vừa xóa cũng được khôi phục lại.
     await prisma.$transaction([prisma.movieGenre.deleteMany({ where: { movieId: id } }), prisma.movie.delete({ where: { id } })]);
@@ -194,7 +200,7 @@ export async function deleteMovie(id: number) {
       if (err.code === 'P2025') {
         throw new AppError('Không tìm thấy phim', 404);
       }
-      // P2003: phim vẫn còn Showtime tham chiếu (quan hệ Restrict)
+      // P2003: phim vẫn còn Showtime tham chiếu (quan hệ NoAction)
       if (err.code === 'P2003') {
         throw new AppError('Phim đã có suất chiếu, không thể xóa', 409);
       }
