@@ -12,52 +12,23 @@ import FoodMenu from '../components/food/FoodMenu'
 import QuantityStepper from '../components/food/QuantityStepper'
 import { useAuth } from '../hooks/useAuth'
 import { useFetch } from '../hooks/useFetch'
+import type { PaymentMethod } from '../types/booking'
 import { formatMoney } from '../utils/format'
 import { getHoldSecondsLeft } from '../utils/seatHold'
 
 // Thời gian chờ giả lập lúc "cổng thanh toán" xử lý
 const PROCESSING_MS = 1500
 
-type PaymentMethod = 'wallet' | 'bank' | 'card'
-
-// Chỉ dùng khi backend chưa cấu hình VNPay (thanh toán mô phỏng), không kết nối cổng thanh toán
-const paymentMethods: { value: PaymentMethod; label: string; description: string; app: string; icon: ReactNode }[] = [
+const paymentMethods: { value: PaymentMethod; label: string; description: string }[] = [
   {
-    value: 'wallet',
-    label: 'Ví điện tử',
-    description: 'Thanh toán nhanh bằng ví trên điện thoại',
-    app: 'ví điện tử',
-    icon: (
-      <svg className="size-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-        <path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3" />
-        <path d="M21 8h-5a4 4 0 0 0 0 8h5V8Z" />
-        <circle cx="16" cy="12" r="0.5" fill="currentColor" />
-      </svg>
-    ),
+    value: 'vnpay',
+    label: 'Cổng thanh toán VNPay',
+    description: 'Chuyển sang trang VNPay (bản thử nghiệm) và trả bằng thẻ test. Bạn có 10 phút để hoàn tất.',
   },
   {
-    value: 'bank',
-    label: 'Thẻ ATM / Internet Banking',
-    description: 'Thẻ nội địa của các ngân hàng Việt Nam',
-    app: 'ngân hàng',
-    icon: (
-      <svg className="size-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-        <path d="m3 9 9-5 9 5" strokeLinejoin="round" />
-        <path d="M5 10v7M10 10v7M14 10v7M19 10v7M3 20h18" strokeLinecap="round" />
-      </svg>
-    ),
-  },
-  {
-    value: 'card',
-    label: 'Thẻ quốc tế',
-    description: 'Visa, Mastercard, JCB',
-    app: 'ngân hàng hoặc ví có liên kết thẻ quốc tế',
-    icon: (
-      <svg className="size-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-        <rect x="2.5" y="5" width="19" height="14" rx="2" />
-        <path d="M2.5 10h19M6 15h4" strokeLinecap="round" />
-      </svg>
-    ),
+    value: 'demo',
+    label: 'Quét mã QR',
+    description: 'Hiện mã QR ngay trên web, xác nhận xong là nhận vé luôn.',
   },
 ]
 
@@ -76,8 +47,6 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
 }
 
 interface PaymentQrModalProps {
-  methodLabel: string
-  methodApp: string
   qrValue: string
   amount: number
   countdown: string // "04:32"
@@ -90,8 +59,6 @@ interface PaymentQrModalProps {
 // Cửa sổ "cổng thanh toán" mô phỏng: mã QR, số tiền, thời gian còn lại, thông tin đơn.
 // Bấm "Tôi đã thanh toán" coi như khách đã quét mã và chuyển tiền xong
 function PaymentQrModal({
-  methodLabel,
-  methodApp,
   qrValue,
   amount,
   countdown,
@@ -122,7 +89,7 @@ function PaymentQrModal({
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.3em] text-sky">Cổng thanh toán Cinema Booking</p>
               <h2 id="payment-qr-title" className="mt-1 text-xl font-bold">
-                Thanh toán qua {methodLabel}
+                Thanh toán bằng mã QR
               </h2>
             </div>
             <button
@@ -146,7 +113,7 @@ function PaymentQrModal({
                 <span className="absolute bottom-0 left-0 size-7 rounded-bl-lg border-b-4 border-l-4 border-sky" />
                 <span className="absolute right-0 bottom-0 size-7 rounded-br-lg border-r-4 border-b-4 border-sky" />
                 <div className="rounded bg-paper p-3 shadow-sm">
-                  <QRCodeSVG value={qrValue} size={184} level="M" title="Mã QR thanh toán mô phỏng" />
+                  <QRCodeSVG value={qrValue} size={184} level="M" title="Mã QR thanh toán" />
                 </div>
               </div>
               <p className="mt-4 text-sm text-navy/60">Số tiền thanh toán</p>
@@ -179,7 +146,7 @@ function PaymentQrModal({
               <p className="mt-5 border-b border-gray-100 pb-2 text-lg font-bold">Hướng dẫn thanh toán</p>
               <ol className="mt-3 space-y-2 text-sm text-navy/80">
                 {[
-                  `Mở ứng dụng ${methodApp} trên điện thoại.`,
+                  'Mở ứng dụng thanh toán trên điện thoại.',
                   'Chọn tính năng quét mã QR và quét mã bên cạnh.',
                   'Kiểm tra số tiền, xác nhận thanh toán trên ứng dụng.',
                   'Bấm "Tôi đã thanh toán" để hoàn tất đặt vé.',
@@ -197,7 +164,7 @@ function PaymentQrModal({
 
           {/* Cuối cửa sổ */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 px-6 py-4">
-            <p className="text-sm text-navy/60">Thanh toán mô phỏng, không trừ tiền thật.</p>
+            <p className="text-sm text-navy/60">Môi trường thử nghiệm, không trừ tiền thật.</p>
             <div className="flex w-full gap-3 sm:w-auto">
               <button
                 type="button"
@@ -222,7 +189,7 @@ function PaymentQrModal({
 }
 
 // Trang thanh toán các ghế đang giữ của 1 suất chiếu: /checkout/:showtimeId.
-// Có VNPay: tạo đơn chờ thanh toán rồi chuyển sang trang VNPay. Chưa có: thanh toán mô phỏng
+// VNPay: tạo đơn chờ thanh toán rồi chuyển sang trang VNPay. Mô phỏng: có vé luôn
 function CheckoutPage() {
   const showtimeId = Number(useParams().showtimeId)
   const { user } = useAuth()
@@ -243,7 +210,7 @@ function CheckoutPage() {
   const [quantities, setQuantities] = useState<Record<number, number>>({})
   const selectedFoods = (foods ?? []).filter((food) => (quantities[food.id] ?? 0) > 0)
 
-  const [method, setMethod] = useState<PaymentMethod>('wallet')
+  const [method, setMethod] = useState<PaymentMethod>('vnpay')
   const [agreed, setAgreed] = useState(false)
   const [paying, setPaying] = useState(false)
   // Cửa sổ mã QR thanh toán (mở khi bấm Xác nhận thanh toán)
@@ -273,7 +240,8 @@ function CheckoutPage() {
   const totalAmount =
     mySeats.reduce((sum, seat) => sum + Number(seat.seatType.price), 0) +
     selectedFoods.reduce((sum, food) => sum + Number(food.price) * quantities[food.id], 0)
-  const selectedMethod = paymentMethods.find((item) => item.value === method) ?? paymentMethods[0]
+  // Backend chưa cấu hình VNPay thì chỉ còn thanh toán mô phỏng
+  const activeMethod = config?.vnpay ? method : 'demo'
 
   // Gom ghế theo loại ghế để hiện từng dòng trong phần tóm tắt: "Ghế VIP x 2"
   const seatGroups = [...new Map(mySeats.map((seat) => [seat.seatType.id, seat.seatType])).values()].map((type) => {
@@ -299,7 +267,7 @@ function CheckoutPage() {
     return () => window.clearTimeout(timer)
   }, [hasSeats, lockedUntil, paying])
 
-  // Tạo đơn. Có VNPay thì chuyển sang trang VNPay, thanh toán mô phỏng thì có vé luôn
+  // Tạo đơn. Trả qua VNPay thì chuyển sang trang VNPay, mô phỏng thì có vé luôn
   async function handlePay() {
     if (!holdActive || !agreed || paying) return
     setShowQr(false)
@@ -310,8 +278,9 @@ function CheckoutPage() {
         createBooking(
           showtimeId,
           selectedFoods.map((food) => ({ foodId: food.id, quantity: quantities[food.id] })),
+          activeMethod,
         ),
-        config?.vnpay ? null : wait(PROCESSING_MS),
+        activeMethod === 'vnpay' ? null : wait(PROCESSING_MS),
       ])
       if (paymentUrl) {
         window.location.assign(paymentUrl)
@@ -453,51 +422,43 @@ function CheckoutPage() {
               <Card title="Phương thức thanh toán">
                 {!config && !configError && <p className="text-navy/60">Đang tải...</p>}
                 {configError && !config && <p className="text-red-600">{configError}</p>}
-                {config?.vnpay && (
-                  <div className="rounded-lg border-2 border-sky bg-sky/5 p-4">
-                    <p className="font-semibold">Cổng thanh toán VNPay</p>
-                    <p className="mt-1 text-sm text-navy/70">
-                      Thẻ ATM nội địa, tài khoản ngân hàng, mã QR hoặc thẻ quốc tế. Bạn sẽ được chuyển sang trang VNPay và có 10
-                      phút để hoàn tất.
-                    </p>
-                    <p className="mt-2 text-sm text-navy/70">Môi trường thử nghiệm: không trừ tiền thật.</p>
-                  </div>
-                )}
-                {config && !config.vnpay && (
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    {paymentMethods.map((item) => {
-                      const selected = item.value === method
-                      return (
-                        <label
-                          key={item.value}
-                          className={`flex cursor-pointer flex-col gap-2 rounded-lg border-2 p-4 transition ${
-                            selected ? 'border-sky bg-sky/5' : 'border-gray-200 hover:border-sky/50'
-                          }`}
-                        >
-                          <input
-                            type="radio"
-                            name="paymentMethod"
-                            value={item.value}
-                            checked={selected}
-                            onChange={() => setMethod(item.value)}
-                            className="sr-only"
-                          />
-                          <span className="flex items-center justify-between">
-                            <span className={selected ? 'text-title' : 'text-navy/60'}>{item.icon}</span>
-                            <span
-                              className={`size-5 rounded-full border-2 ${
-                                selected ? 'border-title bg-title shadow-[inset_0_0_0_3px_white]' : 'border-gray-300'
-                              }`}
-                              aria-hidden="true"
+                {config && (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {paymentMethods
+                      .filter((item) => config.vnpay || item.value === 'demo')
+                      .map((item) => {
+                        const selected = item.value === activeMethod
+                        return (
+                          <label
+                            key={item.value}
+                            className={`flex cursor-pointer flex-col gap-2 rounded-lg border-2 p-4 transition has-focus-visible:ring-2 has-focus-visible:ring-title ${
+                              selected ? 'border-sky bg-sky/5' : 'border-gray-200 hover:border-sky/50'
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name="paymentMethod"
+                              value={item.value}
+                              checked={selected}
+                              onChange={() => setMethod(item.value)}
+                              className="sr-only"
                             />
-                          </span>
-                          <span className="font-semibold">{item.label}</span>
-                          <span className="text-sm text-navy/60">{item.description}</span>
-                        </label>
-                      )
-                    })}
+                            <span className="flex items-center justify-between gap-3">
+                              <span className="font-semibold">{item.label}</span>
+                              <span
+                                className={`size-5 shrink-0 rounded-full border-2 ${
+                                  selected ? 'border-title bg-title shadow-[inset_0_0_0_3px_white]' : 'border-gray-300'
+                                }`}
+                                aria-hidden="true"
+                              />
+                            </span>
+                            <span className="text-sm text-navy/70">{item.description}</span>
+                          </label>
+                        )
+                      })}
                   </div>
                 )}
+                {config && <p className="mt-3 text-sm text-navy/60">Cả trang web chạy thử nghiệm, không trừ tiền thật.</p>}
               </Card>
             </div>
 
@@ -554,11 +515,11 @@ function CheckoutPage() {
 
               <button
                 type="button"
-                onClick={() => (config?.vnpay ? handlePay() : setShowQr(true))}
+                onClick={() => (activeMethod === 'vnpay' ? handlePay() : setShowQr(true))}
                 disabled={!config || !holdActive || !agreed || paying}
                 className="mt-5 w-full rounded bg-title px-8 py-3 text-lg font-semibold text-white transition hover:bg-navy disabled:cursor-not-allowed disabled:bg-gray-300"
               >
-                {config?.vnpay ? 'Thanh toán qua VNPay' : 'Xác nhận thanh toán'}
+                {activeMethod === 'vnpay' ? 'Thanh toán qua VNPay' : 'Xác nhận thanh toán'}
               </button>
               <Link
                 to={`/booking/${showtimeId}`}
@@ -573,8 +534,6 @@ function CheckoutPage() {
 
       {showQr && holdActive && (
         <PaymentQrModal
-          methodLabel={selectedMethod.label}
-          methodApp={selectedMethod.app}
           qrValue={`CINEMA-BOOKING-DEMO|showtime=${showtimeId}|amount=${totalAmount}`}
           amount={totalAmount}
           countdown={`${minutes}:${seconds}`}
@@ -601,7 +560,7 @@ function CheckoutPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="status">
           <div className="w-full max-w-sm rounded-lg bg-white p-8 text-center shadow-xl">
             <span className="mx-auto block size-12 animate-spin rounded-full border-4 border-sky/30 border-t-title" />
-            <p className="mt-5 text-xl font-bold">{config?.vnpay ? 'Đang chuyển sang VNPay...' : 'Đang xử lý thanh toán...'}</p>
+            <p className="mt-5 text-xl font-bold">{activeMethod === 'vnpay' ? 'Đang chuyển sang VNPay...' : 'Đang xử lý thanh toán...'}</p>
             <p className="mt-2 text-navy/70">Vui lòng không tắt hoặc tải lại trang.</p>
           </div>
         </div>

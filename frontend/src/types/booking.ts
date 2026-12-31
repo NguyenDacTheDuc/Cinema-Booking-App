@@ -4,6 +4,9 @@ export type BookingStatus = 'pending' | 'confirmed' | 'expired' | 'cancelled';
 // refund_required: VNPay đã thu tiền nhưng không giao được vé, phải hoàn lại
 export type PaymentStatus = 'pending' | 'success' | 'failed' | 'refund_required';
 
+// Cách thanh toán khách chọn, demo là mô phỏng
+export type PaymentMethod = 'vnpay' | 'demo'
+
 // Một lần thanh toán qua VNPay
 export interface Payment {
   id: number;

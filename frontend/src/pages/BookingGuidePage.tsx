@@ -116,8 +116,10 @@ const sections: LegalSection[] = [
             </>,
             'Kiểm tra lại ghế, tổng tiền và thông tin khách hàng, chọn thêm bắp nước nếu muốn.',
             <>
-              Đánh dấu đồng ý điều khoản, bấm <span className="font-semibold text-navy">Thanh toán qua VNPay</span>{' '}
-              để chuyển sang trang VNPay. Bạn có 10 phút để hoàn tất.
+              Chọn phương thức thanh toán rồi đánh dấu đồng ý điều khoản. Với{' '}
+              <span className="font-semibold text-navy">VNPay</span>, bạn được chuyển sang trang VNPay và có 10 phút để hoàn
+              tất. Với <span className="font-semibold text-navy">Quét mã QR</span>, bạn xác nhận ngay trên web và nhận
+              vé luôn.
             </>,
             'Lỡ đóng trang VNPay hoặc thanh toán không thành công, vào Vé của tôi để thanh toán tiếp hoặc hủy đơn.',
           ]}
