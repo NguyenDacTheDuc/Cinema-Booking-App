@@ -2,12 +2,17 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '../../hooks/useAuth'
-import { SearchIcon } from '../icons/Icons'
+import { MoonIcon, SearchIcon, SunIcon } from '../icons/Icons'
 import Logo from './Logo'
 import NavBar from './NavBar'
 import UserMenu from './UserMenu'
 
-function Header() {
+interface HeaderProps {
+  dark: boolean
+  onToggleDark: () => void
+}
+
+function Header({ dark, onToggleDark }: HeaderProps) {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const [keyword, setKeyword] = useState(searchParams.get('search') ?? '')
@@ -39,40 +44,52 @@ function Header() {
             </button>
           </form>
 
-          {/* Đang kiểm tra token đã lưu: tạm để trống, tránh nút Đăng nhập nháy lên rồi biến mất */}
-          {!loading && (
-            <div className="flex shrink-0 items-center gap-4">
-                            {user ? (
-                <>
-                  {/* Admin đang xem trang khách hàng: có lối quay lại trang quản trị */}
-                  {user.role === 'admin' && (
+          <div className="flex shrink-0 items-center gap-4">
+            <button
+              type="button"
+              onClick={onToggleDark}
+              aria-label={dark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+              title={dark ? 'Giao diện sáng' : 'Giao diện tối'}
+              className="rounded-full p-2 text-white/80 transition hover:bg-paper/10 hover:text-white"
+            >
+              {dark ? <SunIcon /> : <MoonIcon />}
+            </button>
+
+            {/* Đang kiểm tra token đã lưu: tạm để trống, tránh nút Đăng nhập nháy lên rồi biến mất */}
+            {!loading && (
+              <>
+                {user ? (
+                  <>
+                    {/* Admin đang xem trang khách hàng: có lối quay lại trang quản trị */}
+                    {user.role === 'admin' && (
+                      <Link
+                        to="/admin"
+                        className="border border-sky bg-sky px-5 py-2.5 text-lg text-white transition hover:bg-sky-dark"
+                      >
+                        Quản trị
+                      </Link>
+                    )}
+                    <UserMenu />
+                  </>
+                ) : (
+                  <>
                     <Link
-                      to="/admin"
-                      className="border border-sky bg-sky px-5 py-2.5 text-lg text-white transition hover:bg-sky-dark"
+                      to="/login"
+                      className="border border-sky px-6 py-2.5 text-lg text-sky transition hover:bg-sky hover:text-white"
                     >
-                      Quản trị
+                      Đăng nhập
                     </Link>
-                  )}
-                  <UserMenu />
-                </>
-              ) : (
-                <>
-                  <Link
-                    to="/login"
-                    className="border border-sky px-6 py-2.5 text-lg text-sky transition hover:bg-sky hover:text-white"
-                  >
-                    Đăng nhập
-                  </Link>
-                  <Link
-                    to="/register"
-                    className="border border-sky bg-sky px-8 py-2.5 text-lg text-white transition hover:bg-sky-dark"
-                  >
-                    Đăng ký
-                  </Link>
-                </>
-              )}
-            </div>
-          )}
+                    <Link
+                      to="/register"
+                      className="border border-sky bg-sky px-8 py-2.5 text-lg text-white transition hover:bg-sky-dark"
+                    >
+                      Đăng ký
+                    </Link>
+                  </>
+                )}
+              </>
+            )}
+          </div>
         </div>
       </div>
       <NavBar />

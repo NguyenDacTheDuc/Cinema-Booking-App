@@ -47,7 +47,9 @@ interface TicketCardProps {
 
 function TicketCard({ booking, watched, stars, rating, onRate }: TicketCardProps) {
   const { showtime } = booking
-  const status = statusStyles[booking.status]
+  const status = booking.checkedInAt
+    ? { label: 'Đã vào rạp', className: 'bg-gray-200 text-navy/70' }
+    : statusStyles[booking.status]
   const seats = booking.tickets.map((ticket) => `${ticket.seat.rowLabel}${ticket.seat.columnNumber}`).join(', ')
 
   return (

@@ -144,7 +144,7 @@ function HeroCarousel({ movies }: HeroCarouselProps) {
                       className="aspect-[2/3] w-44 rounded-lg object-cover shadow-2xl ring-1 ring-white/20 sm:w-52 md:w-64 lg:w-72"
                     />
                   ) : (
-                    <div className="flex aspect-[2/3] w-44 items-center justify-center rounded-lg bg-white/10 text-white/50 sm:w-52 md:w-64 lg:w-72">
+                    <div className="flex aspect-[2/3] w-44 items-center justify-center rounded-lg bg-paper/10 text-white/50 sm:w-52 md:w-64 lg:w-72">
                       Chưa có poster
                     </div>
                   )}
@@ -174,7 +174,7 @@ function HeroCarousel({ movies }: HeroCarouselProps) {
                   aria-label={`Xem phim ${movie.title}`}
                   aria-current={dotIndex === index}
                   className={`h-2 rounded-full transition-all duration-300 ${
-                    dotIndex === index ? 'w-10 bg-sky' : 'w-2 bg-white/40 hover:bg-white/70'
+                    dotIndex === index ? 'w-10 bg-sky' : 'w-2 bg-paper/40 hover:bg-paper/70'
                   }`}
                 />
               ))}

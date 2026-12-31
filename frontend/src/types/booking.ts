@@ -21,6 +21,7 @@ export interface Booking {
   userId: number;
   showtimeId: number;
   createdAt: string; // dạng ISO
+  checkedInAt: string | null; // lúc soát vé cho vào rạp, dạng ISO, null là chưa vào
   totalAmount: string; // tiền vé + bắp nước, Decimal nên là chuỗi, ví dụ "190000"
   status: BookingStatus;
   showtime: {
@@ -38,6 +39,12 @@ export interface Booking {
 // Admin xem tất cả đơn (GET /bookings): kèm thêm người đặt
 export interface AdminBooking extends Booking {
   user: { id: number; email: string };
+}
+
+// Kết quả tra vé khi soát vé (GET, POST /check-in/:code)
+export interface CheckInResult {
+  booking: Booking & { user: { fullName: string; email: string } };
+  refusal: string | null; // lý do không cho vào rạp, null là vé hợp lệ
 }
 
 export interface AdminBookingQuery {

@@ -1,6 +1,6 @@
 import axiosClient from './axiosClient';
 import type { ApiResponse } from '../types/api';
-import type { AdminBookingPage, AdminBookingQuery, Booking, SeatHold, SeatMapItem } from '../types/booking';
+import type { AdminBookingPage, AdminBookingQuery, Booking, CheckInResult, SeatHold, SeatMapItem } from '../types/booking';
 
 // Đồng hồ máy khách có thể nhanh hoặc chậm hơn server, nên tính lại hạn giữ ghế theo đồng hồ máy khách
 // từ thời gian còn lại mà server trả về. Nếu không, máy nhanh 1 phút sẽ chỉ thấy đếm từ 4:00.
@@ -12,6 +12,18 @@ function withLocalDeadline<T extends { lockedUntil: string | null; holdMsLeft: n
 // Admin: đơn đặt vé theo từng trang, mới nhất trước
 export async function getAdminBookings(params: AdminBookingQuery): Promise<AdminBookingPage> {
   const res = await axiosClient.get<ApiResponse<AdminBookingPage>>('/bookings', { params });
+  return res.data.data;
+}
+
+// Admin: tra vé vừa quét, chưa đánh dấu gì
+export async function getCheckIn(code: string): Promise<CheckInResult> {
+  const res = await axiosClient.get<ApiResponse<CheckInResult>>(`/check-in/${encodeURIComponent(code)}`);
+  return res.data.data;
+}
+
+// Admin: xác nhận khách vào rạp, mỗi vé chỉ được 1 lần
+export async function confirmCheckIn(code: string): Promise<CheckInResult> {
+  const res = await axiosClient.post<ApiResponse<CheckInResult>>(`/check-in/${encodeURIComponent(code)}`);
   return res.data.data;
 }
 

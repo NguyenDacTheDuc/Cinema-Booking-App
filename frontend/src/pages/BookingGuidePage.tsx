@@ -5,8 +5,8 @@ import LegalPage, { BulletList, NoteBox, legalLinkClass as linkClass, type Legal
 const seatLegend = [
   { label: 'Ghế thường', className: 'bg-gray-200' },
   { label: 'Ghế VIP', className: 'bg-amber-400' },
-  { label: 'Ghế bạn chọn', className: 'bg-sky ring-2 ring-sky-dark ring-offset-1' },
-  { label: 'Người khác đang giữ', className: 'bg-[repeating-linear-gradient(45deg,#cbd5e1_0_4px,#e2e8f0_4px_8px)]' },
+  { label: 'Ghế bạn chọn', className: 'bg-sky ring-2 ring-sky-dark ring-offset-1 ring-offset-(--background-color-white)' },
+  { label: 'Người khác đang giữ', className: 'bg-seat-held' },
   { label: 'Đã bán', className: 'bg-navy/75' },
 ]
 

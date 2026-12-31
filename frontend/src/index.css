@@ -10,6 +10,69 @@
   --color-sky-dark: #2fa8e0;
   --color-title: #3c8dc5; /* tên phim */
   --color-cream: #f7f7f2; /* nền phần nội dung */
+  --color-paper: #ffffff; /* luôn trắng kể cả ở chế độ tối: nền mã QR, lớp phủ mờ trên nền xanh đậm */
+
+  /* Cùng tên màu nhưng tách riêng phần chữ và phần nền: ở chế độ tối chữ phải sáng lên còn nền phải tối đi.
+     Ví dụ text-navy lấy --text-color-navy, còn bg-navy lấy --color-navy */
+  --text-color-navy: #1d2b45;
+  --text-color-title: #3c8dc5;
+  --text-color-sky: #4fc3f7;
+  --text-color-red-600: #e7000b;
+  --border-color-navy: #1d2b45;
+  --background-color-white: #ffffff;
+}
+
+/* Chế độ tối của các trang khách hàng: chỉ đổi giá trị màu, không phải sửa class ở từng trang.
+   Nền xám xanh thay vì đen tuyền, chữ trắng ngà và màu nhấn dịu hơn để nhìn lâu không mỏi mắt */
+:root.dark {
+  color-scheme: dark;
+
+  /* Nền: trang -> khối nội dung -> ô nổi, sáng dần lên */
+  --color-cream: #171c24;
+  --background-color-white: #202731;
+  --color-gray-100: #2a323e;
+  --color-gray-200: #333c4a;
+  --color-gray-300: #465163;
+  --color-gray-400: #7f8a9b;
+  --color-navy: #2a3a54;
+  --color-navy-dark: #121721;
+
+  /* Chữ và viền */
+  --text-color-navy: #dde2ea;
+  --text-color-title: #86b6d8;
+  --text-color-sky: #7cc0e2;
+  --border-color-navy: #5b6880;
+
+  /* Màu nhấn */
+  --color-sky: #3d83a9;
+  --color-sky-dark: #336f91;
+  --color-title: #39779f;
+
+  /* Thông báo: nền trầm, chữ nhạt cùng tông */
+  --text-color-red-600: #e8908c;
+  --color-red-50: #35262b;
+  --color-red-100: #41292e;
+  --color-red-600: #b8484a;
+  --color-red-700: #eba5a1;
+  --color-green-100: #21392f;
+  --color-green-500: #3f9468;
+  --color-green-700: #8ccba7;
+  --color-amber-50: #2d2a24;
+  --color-amber-100: #3e3526;
+  --color-amber-700: #dcbb7d;
+  --color-amber-900: #e2d0a8;
+  --color-blue-50: #1b212a;
+
+  /* Màu loại ghế */
+  --color-amber-300: #e0bb66;
+  --color-amber-400: #9b7232;
+  --color-amber-500: #87632a;
+  --color-rose-500: #b2566a;
+  --color-rose-600: #9d485b;
+  --color-violet-500: #7f6bb5;
+  --color-violet-600: #6f5ca3;
+  --color-emerald-500: #3f8a6d;
+  --color-emerald-600: #35775d;
 }
 
 body {
@@ -21,4 +84,21 @@ body {
   background-color: var(--color-navy);
   background-image: radial-gradient(rgb(255 255 255 / 0.06) 1px, transparent 1px);
   background-size: 14px 14px;
+}
+.dark .bg-navy-pattern {
+  background-color: #1c2636;
+  background-image: radial-gradient(rgb(255 255 255 / 0.035) 1px, transparent 1px);
+}
+
+/* Ghế đang có người khác giữ: sọc chéo */
+.bg-seat-held {
+  background-image: repeating-linear-gradient(45deg, #cbd5e1 0 4px, #e2e8f0 4px 8px);
+}
+.dark .bg-seat-held {
+  background-image: repeating-linear-gradient(45deg, #3a4454 0 4px, #2c3541 4px 8px);
+}
+
+/* Ảnh bìa phim: nền trầm bằng header để không sáng hơn phần còn lại của trang */
+.dark section.bg-navy {
+  --color-navy: #1c2636;
 }

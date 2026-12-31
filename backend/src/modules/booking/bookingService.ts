@@ -33,7 +33,7 @@ const seatSelect = {
 const ticketOrderBy = [{ seat: { rowLabel: 'asc' } }, { seat: { columnNumber: 'asc' } }] satisfies Prisma.TicketOrderByWithRelationInput[];
 
 // Thông tin đầy đủ của 1 đơn đặt vé (dùng cho vé điện tử và lịch sử đặt vé)
-const bookingInclude = {
+export const bookingInclude = {
   showtime: {
     select: {
       id: true,
@@ -80,7 +80,7 @@ const adminBookingInclude = {
 type BookingWithRelations = Prisma.BookingGetPayload<{ include: typeof bookingInclude }>;
 
 // Trả ngày giờ suất chiếu dạng "YYYY-MM-DD" và "HH:mm" (giống module showtime)
-function formatBooking<T extends BookingWithRelations>(booking: T) {
+export function formatBooking<T extends BookingWithRelations>(booking: T) {
   return {
     ...booking,
     showtime: {

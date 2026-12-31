@@ -145,7 +145,7 @@ function PaymentQrModal({
                 <span className="absolute top-0 right-0 size-7 rounded-tr-lg border-t-4 border-r-4 border-sky" />
                 <span className="absolute bottom-0 left-0 size-7 rounded-bl-lg border-b-4 border-l-4 border-sky" />
                 <span className="absolute right-0 bottom-0 size-7 rounded-br-lg border-r-4 border-b-4 border-sky" />
-                <div className="rounded bg-white p-3 shadow-sm">
+                <div className="rounded bg-paper p-3 shadow-sm">
                   <QRCodeSVG value={qrValue} size={184} level="M" title="Mã QR thanh toán mô phỏng" />
                 </div>
               </div>

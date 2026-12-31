@@ -5,6 +5,7 @@ import { startTestDatabase } from './testDatabase';
 
 let prisma: PrismaClient;
 let booking: typeof import('../src/modules/booking/bookingService');
+let checkIn: typeof import('../src/modules/booking/checkInService');
 let stopDatabase: (() => Promise<void>) | undefined;
 
 let movieId: number;
@@ -19,6 +20,7 @@ before(async () => {
   // Nạp code sau khi DATABASE_URL đã trỏ vào database tạm
   prisma = require('../src/config/prisma').default;
   booking = require('../src/modules/booking/bookingService');
+  checkIn = require('../src/modules/booking/checkInService');
 
   const cinema = await prisma.cinema.create({ data: { name: 'Rạp test', address: 'Địa chỉ test' } });
   const room = await prisma.room.create({ data: { cinemaId: cinema.id, name: 'Phòng 1' } });
@@ -199,5 +201,62 @@ test('6. Một người giữ ghế ở 2 suất chiếu: chỉ được 1 suấ
       assertAllRejectedWith(results, 409);
       assert.equal(await countHeld(userId), 1);
     }
+  });
+});
+
+test('7. Soát vé: mỗi vé chỉ vào rạp được 1 lần', async (t) => {
+  const HOUR = 60 * 60 * 1000;
+
+  // Tạo 1 vé đã thanh toán có suất chiếu bắt đầu sau `startsIn` và dài 2 tiếng
+  async function createPaidTicket(startsIn: number) {
+    const [userId] = (await createUsers(1)) as [number];
+    const showtimeId = await createShowtime();
+    await hold(userId, showtimeId, [seatIds[0]!]);
+    const { bookingCode } = await pay(userId, showtimeId);
+
+    const start = new Date(Date.now() + startsIn + 7 * HOUR); // giờ Việt Nam
+    const time = (value: Date) => new Date(`1970-01-01T${value.toISOString().slice(11, 16)}:00Z`);
+    await prisma.showtime.update({
+      where: { id: showtimeId },
+      data: {
+        showDate: new Date(start.toISOString().slice(0, 10)),
+        startTime: time(start),
+        endTime: time(new Date(start.getTime() + 2 * HOUR)),
+      },
+    });
+    return bookingCode;
+  }
+  const isUsed = async (bookingCode: string) => (await prisma.booking.findUniqueOrThrow({ where: { bookingCode } })).checkedInAt !== null;
+
+  await t.test('vé hợp lệ: vào được, quét lần 2 bị từ chối', async () => {
+    const code = await createPaidTicket(0.5 * HOUR);
+    assert.equal((await checkIn.getCheckIn(code)).refusal, null);
+    assert.equal(await isUsed(code), false); // chỉ xem thì chưa tính là đã vào
+    await checkIn.confirmCheckIn(code);
+    assert.equal(await isUsed(code), true);
+    await assert.rejects(checkIn.confirmCheckIn(code), { statusCode: 409, message: /đã được sử dụng/ });
+  });
+
+  await t.test('5 máy cùng quét 1 vé: chỉ 1 máy xác nhận được', async () => {
+    const code = await createPaidTicket(0.5 * HOUR);
+    const results = await Promise.allSettled(Array.from({ length: 5 }, () => checkIn.confirmCheckIn(code)));
+    assert.equal(countSucceeded(results), 1);
+    assertAllRejectedWith(results, 409);
+  });
+
+  await t.test('đang chiếu vẫn vào được, chiếu xong hoặc chưa tới ngày thì không', async () => {
+    await checkIn.confirmCheckIn(await createPaidTicket(-1 * HOUR));
+    for (const [startsIn, message] of [[-3 * HOUR, /đã kết thúc/], [48 * HOUR, /Chưa tới ngày chiếu/]] as const) {
+      const code = await createPaidTicket(startsIn);
+      await assert.rejects(checkIn.confirmCheckIn(code), { statusCode: 409, message });
+      assert.equal(await isUsed(code), false);
+    }
+  });
+
+  await t.test('đơn chưa thanh toán và mã không tồn tại bị từ chối', async () => {
+    const code = await createPaidTicket(0.5 * HOUR);
+    await prisma.booking.update({ where: { bookingCode: code }, data: { status: 'pending' } });
+    await assert.rejects(checkIn.confirmCheckIn(code), { statusCode: 409, message: /chưa được thanh toán/ });
+    await assert.rejects(checkIn.confirmCheckIn('CB00000000'), { statusCode: 404 });
   });
 });

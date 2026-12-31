@@ -172,6 +172,7 @@ model Booking {
   totalAmount Decimal       @db.Decimal(10, 2) // tiền vé + tiền bắp nước
   foodAmount  Decimal       @default(0) @db.Decimal(10, 2) // riêng tiền bắp nước
   status      BookingStatus @default(pending)
+  checkedInAt DateTime? // lúc nhân viên soát vé cho vào rạp, null: chưa vào
 
   user     User          @relation(fields: [userId], references: [id], onDelete: NoAction)
   showtime Showtime      @relation(fields: [showtimeId], references: [id], onDelete: NoAction)

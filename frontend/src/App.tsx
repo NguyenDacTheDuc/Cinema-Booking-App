@@ -6,6 +6,7 @@ import AccountLayout from './components/layout/AccountLayout'
 import AdminLayout from './components/layout/AdminLayout'
 import MainLayout from './components/layout/MainLayout'
 import BookingManagementPage from './pages/admin/BookingManagementPage'
+import CheckInPage from './pages/admin/CheckInPage'
 import CinemaManagementPage from './pages/admin/CinemaManagementPage'
 import CinemaRoomsPage from './pages/admin/CinemaRoomsPage'
 import DashboardPage from './pages/admin/DashboardPage'
@@ -92,6 +93,7 @@ function App() {
             <Route path="showtimes" element={<ShowtimeManagementPage />} />
             <Route path="foods" element={<FoodManagementPage />} />
             <Route path="bookings" element={<BookingManagementPage />} />
+            <Route path="check-in" element={<CheckInPage />} />
             {/* Các trang quản lý chưa làm tạm hiện dòng thông báo */}
             <Route path="*" element={<p className="text-lg text-navy/60">Chức năng này đang được xây dựng.</p>} />
           </Route>

@@ -157,7 +157,7 @@ function MovieDetailPage() {
                 className="mx-auto aspect-[2/3] w-56 shrink-0 rounded-lg object-cover shadow-2xl md:mx-0 md:w-72"
               />
             ) : (
-              <div className="mx-auto flex aspect-[2/3] w-56 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white/50 md:mx-0 md:w-72">
+              <div className="mx-auto flex aspect-[2/3] w-56 shrink-0 items-center justify-center rounded-lg bg-paper/10 text-white/50 md:mx-0 md:w-72">
                 Chưa có poster
               </div>
             )}

@@ -15,4 +15,8 @@ router.get('/bookings/me', authenticate, bookingController.getMyBookings);
 router.get('/bookings/:id', authenticate, bookingController.getBookingById);
 router.get('/bookings', authenticate, requireAdmin, bookingController.getAllBookings);
 
+// Soát vé khi khách vào rạp: GET để xem vé, POST để xác nhận cho vào
+router.get('/check-in/:code', authenticate, requireAdmin, bookingController.getCheckIn);
+router.post('/check-in/:code', authenticate, requireAdmin, bookingController.confirmCheckIn);
+
 export default router;

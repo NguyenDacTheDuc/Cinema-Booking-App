@@ -29,9 +29,9 @@ const SEAT_TYPE_COLORS = [
   'bg-emerald-500 text-white hover:bg-emerald-600',
   'bg-sky-600 text-white hover:bg-sky-700',
 ]
-const MINE_CLASS = 'bg-sky text-white ring-2 ring-sky-dark ring-offset-1'
+const MINE_CLASS = 'bg-sky text-white ring-2 ring-sky-dark ring-offset-1 ring-offset-(--background-color-white)'
 const HELD_BY_OTHERS_CLASS =
-  'cursor-not-allowed bg-[repeating-linear-gradient(45deg,#cbd5e1_0_4px,#e2e8f0_4px_8px)] text-navy/40'
+  'cursor-not-allowed bg-seat-held text-navy/40'
 const BOOKED_CLASS = 'cursor-not-allowed bg-navy/75 text-white/50'
 
 // Thời điểm hiện tại (dùng trong các hàm xử lý sự kiện)

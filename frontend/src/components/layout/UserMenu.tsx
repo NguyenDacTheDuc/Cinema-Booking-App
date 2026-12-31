@@ -50,7 +50,7 @@ function UserMenu() {
         onClick={() => setOpen((prev) => !prev)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="flex items-center gap-3 rounded-full py-1 pl-1 pr-3 text-lg text-sky transition hover:bg-white/10"
+        className="flex items-center gap-3 rounded-full py-1 pl-1 pr-3 text-lg text-sky transition hover:bg-paper/10"
       >
         <UserAvatar fullName={user.fullName} avatar={user.avatar} />
         <span className="font-semibold">{user.fullName}</span>

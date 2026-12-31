@@ -12,6 +12,7 @@ const adminMenu = [
   { label: 'Suất chiếu', to: '/admin/showtimes' },
   { label: 'Bắp nước', to: '/admin/foods' },
   { label: 'Đơn đặt vé', to: '/admin/bookings' },
+  { label: 'Soát vé', to: '/admin/check-in' },
 ]
 
 // Khung chung cho các trang quản trị: menu bên trái, thanh trên cùng, nội dung bên phải

@@ -90,6 +90,10 @@ function BookingDetailModal({ booking, onClose }: { booking: AdminBooking; onClo
             <p className="font-semibold">{formatDateTime(booking.createdAt)}</p>
           </div>
           <div>
+            <p className="text-sm text-navy/60">Vào rạp</p>
+            <p className="font-semibold">{booking.checkedInAt ? formatDateTime(booking.checkedInAt) : 'Chưa vào'}</p>
+          </div>
+          <div>
             <p className="text-sm text-navy/60">Trạng thái</p>
             <div className="mt-1">
               <StatusBadge status={booking.status} />

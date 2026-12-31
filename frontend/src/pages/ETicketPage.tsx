@@ -6,7 +6,7 @@ import BookingSteps from '../components/booking/BookingSteps'
 import { FilmIcon } from '../components/icons/Icons'
 import { useFetch } from '../hooks/useFetch'
 import type { Booking } from '../types/booking'
-import { formatMoney } from '../utils/format'
+import { formatDateTime, formatMoney } from '../utils/format'
 
 const WEEKDAYS = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy']
 
@@ -24,17 +24,11 @@ function formatShowDate(value: string) {
   return `${weekday}, ${value.split('-').reverse().join('/')}`
 }
 
-// "2026-10-10T05:30:00.000Z" -> "12:30 10/10/2026" (giờ Việt Nam)
-function formatDateTime(value: string) {
-  const date = new Date(new Date(value).getTime() + 7 * 60 * 60 * 1000)
-  const pad = (number: number) => String(number).padStart(2, '0')
-  return `${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())} ${pad(date.getUTCDate())}/${pad(
-    date.getUTCMonth() + 1,
-  )}/${date.getUTCFullYear()}`
-}
-
 function getStatus(booking: Booking, now: number) {
   const { showDate, endTime } = booking.showtime
+  if (booking.checkedInAt) {
+    return { label: 'Đã vào rạp', className: 'bg-gray-200 text-navy/70' }
+  }
   if (new Date(`${showDate}T${endTime}:00+07:00`).getTime() <= now) {
     return { label: 'Đã chiếu', className: 'bg-gray-200 text-navy/70' }
   }
@@ -70,7 +64,7 @@ function TicketCode({ code }: { code: string }) {
   return (
     <div className="flex flex-col items-center px-6 py-6 text-center">
       <p className="text-sm font-semibold uppercase tracking-[0.2em] text-navy/60 md:hidden">Mã đặt vé</p>
-      <div className="mt-3 rounded-lg border border-gray-200 bg-white p-3 md:mt-0">
+      <div className="mt-3 rounded-lg border border-gray-200 bg-paper p-3 md:mt-0">
         <QRCodeSVG value={code} size={168} level="M" title={`Mã QR vé ${code}`} />
       </div>
       <p className="mt-4 font-mono text-2xl font-bold tracking-[0.15em] text-navy">{code}</p>

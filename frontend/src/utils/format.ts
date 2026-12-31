@@ -17,3 +17,13 @@ export function formatRating(value: number): string {
 export function formatMoney(value: number | string | null): string {
   return `${Number(value ?? 0).toLocaleString('vi-VN')} ₫`;
 }
+
+
+// "2026-10-10T05:30:00.000Z" -> "12:30 10/10/2026" (giờ Việt Nam)
+export function formatDateTime(value: string): string {
+  const date = new Date(new Date(value).getTime() + 7 * 60 * 60 * 1000);
+  const pad = (number: number) => String(number).padStart(2, '0');
+  return `${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())} ${pad(date.getUTCDate())}/${pad(
+    date.getUTCMonth() + 1,
+  )}/${date.getUTCFullYear()}`;
+}

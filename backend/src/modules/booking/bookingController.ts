@@ -1,9 +1,19 @@
 import { Request, Response } from 'express';
 import * as bookingService from './bookingService';
+import * as checkInService from './checkInService';
 import { sendSuccess } from '../../utils/apiResponse';
 import { parseId } from '../../utils/parseId';
 import { AppError } from '../../utils/appError';
-import { bookingListQuerySchema } from './bookingValidator';
+import { bookingCodeSchema, bookingListQuerySchema } from './bookingValidator';
+
+// Mã trên đường dẫn không đi qua middleware validate
+function parseBookingCode(value: unknown): string {
+  const code = bookingCodeSchema.safeParse(value);
+  if (!code.success) {
+    throw new AppError('Mã đặt vé không hợp lệ', 400);
+  }
+  return code.data;
+}
 
 export async function getSeatMap(req: Request, res: Response) {
   const showtimeId = parseId(req.params.showtimeId);
@@ -44,4 +54,14 @@ export async function getAllBookings(req: Request, res: Response) {
   }
   const bookings = await bookingService.getAllBookings(query.data);
   sendSuccess(res, bookings);
+}
+
+export async function getCheckIn(req: Request, res: Response) {
+  const result = await checkInService.getCheckIn(parseBookingCode(req.params.code));
+  sendSuccess(res, result);
+}
+
+export async function confirmCheckIn(req: Request, res: Response) {
+  const result = await checkInService.confirmCheckIn(parseBookingCode(req.params.code));
+  sendSuccess(res, result);
 }

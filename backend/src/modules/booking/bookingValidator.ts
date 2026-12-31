@@ -35,6 +35,9 @@ export const bookingListQuerySchema = z.object({
   status: z.enum(['pending', 'confirmed'], 'Trạng thái không hợp lệ').optional(),
 });
 
+// Mã đặt vé khi soát vé: "CB" + 8 ký tự, gõ chữ thường cũng được
+export const bookingCodeSchema = z.string().trim().toUpperCase().regex(/^CB[A-Z0-9]{8}$/);
+
 export type BookingListQuery = z.infer<typeof bookingListQuerySchema>;
 export type LockSeatsInput = z.infer<typeof lockSeatsSchema>;
 export type CreateBookingInput = z.infer<typeof createBookingSchema>;

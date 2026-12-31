@@ -10,6 +10,12 @@
       href="https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&display=swap"
       rel="stylesheet"
     />
+    <script>
+      // Khách đã chọn chế độ tối: bật ngay từ đầu để trang không nháy trắng (xem src/hooks/useDarkMode.ts)
+      if (localStorage.getItem('theme') === 'dark' && !location.pathname.startsWith('/admin')) {
+        document.documentElement.classList.add('dark')
+      }
+    </script>
     <title>Cinema Booking - Đặt vé xem phim</title>
   </head>
   <body>
