@@ -13,7 +13,7 @@ const grayBadge = 'bg-gray-200 text-navy/70';
 export const bookingStatusStyles: Record<BookingStatus, StatusStyle> = {
   pending: { label: 'Chờ thanh toán', className: 'bg-amber-100 text-amber-700' },
   confirmed: { label: 'Đã thanh toán', className: 'bg-green-100 text-green-700' },
-  expired: { label: 'Hết hạn', className: grayBadge },
+  expired: { label: 'Hết hạn thanh toán', className: grayBadge },
   cancelled: { label: 'Đã hủy', className: grayBadge },
   refund_pending: { label: 'Chờ hoàn tiền', className: 'bg-red-100 text-red-600' },
   refunded: { label: 'Đã hoàn tiền', className: grayBadge },

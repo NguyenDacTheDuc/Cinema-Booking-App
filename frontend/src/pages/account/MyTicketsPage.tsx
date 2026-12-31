@@ -17,7 +17,7 @@ type Tab = 'upcoming' | 'watched' | 'closed'
 const tabs: { value: Tab; label: string }[] = [
   { value: 'upcoming', label: 'Sắp chiếu' },
   { value: 'watched', label: 'Đã xem' },
-  { value: 'closed', label: 'Đã hủy, hết hạn' },
+  { value: 'closed', label: 'Đã hủy' },
 ]
 
 // Số vé mỗi trang của từng tab
@@ -26,7 +26,7 @@ const PAGE_SIZES: Record<Tab, number> = { upcoming: 5, watched: 10, closed: 10 }
 const EMPTY_MESSAGES: Record<Tab, string> = {
   upcoming: 'Bạn chưa có vé nào sắp chiếu.',
   watched: 'Bạn chưa xem phim nào.',
-  closed: 'Bạn không có đơn nào bị hủy hoặc hết hạn.',
+  closed: 'Bạn không có đơn nào bị hủy.',
 }
 
 // Thời điểm suất chiếu kết thúc (giờ Việt Nam), dùng để chia "Sắp chiếu" / "Đã xem"
@@ -257,6 +257,9 @@ function TicketCard({ booking, watched, stars, rating, onRate, onCancelled, onCh
         )}
 
         {booking.status === 'pending' && <PendingActions booking={booking} onChanged={onChanged} onError={onError} />}
+        {booking.status === 'expired' && !refundMessage && !refundedAt && (
+          <p className="mt-3 text-sm text-navy/60">Đơn tự hủy vì chưa được thanh toán trong 10 phút. Bạn không bị trừ tiền.</p>
+        )}
         {!watched && (
           <CancelTicket booking={booking} onCancelled={onCancelled} onChanged={onChanged} onError={onError} />
         )}
@@ -385,7 +388,7 @@ function MyTicketsPage() {
             onCancelled={() =>
               setNotice({
                 title: 'Đã hủy vé',
-                message: 'Rạp sẽ hoàn lại 100% số tiền. Theo dõi trong tab Đã hủy, hết hạn.',
+                message: 'Rạp sẽ hoàn lại 100% số tiền. Theo dõi trong tab Đã hủy.',
               })
             }
             onChanged={() => setReloadKey((value) => value + 1)}

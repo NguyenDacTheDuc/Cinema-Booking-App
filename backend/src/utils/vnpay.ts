@@ -145,6 +145,8 @@ export async function requestVnpayRefund(config: VnpayConfig, request: RefundReq
   // Thứ tự các trường ở trên cũng là thứ tự ký
   const vnp_SecureHash = signVnpayApi(Object.values(params), config.hashSecret);
 
+  const startedAt = Date.now();
+  let reply = 'không có trả lời'; // để biết VNPay trả gì khi không đọc được
   let data: Record<string, unknown>;
   try {
     const res = await fetch(config.apiUrl, {
@@ -153,9 +155,12 @@ export async function requestVnpayRefund(config: VnpayConfig, request: RefundReq
       body: JSON.stringify({ ...params, vnp_SecureHash }),
       signal: AbortSignal.timeout(API_TIMEOUT_MS),
     });
-    data = (await res.json()) as Record<string, unknown>;
+    const text = await res.text();
+    reply = `HTTP ${res.status}: ${text.slice(0, 200)}`;
+    data = JSON.parse(text) as Record<string, unknown>;
   } catch (err) {
-    console.error('Không gọi được API hoàn tiền của VNPay:', err instanceof Error ? err.message : 'không rõ');
+    const { message, cause } = err as Error & { cause?: { code?: string } };
+    console.error(`Không gọi được API hoàn tiền của VNPay sau ${Date.now() - startedAt} ms: ${message} (${cause?.code ?? 'không có mã'}), ${reply}`);
     throw new AppError('Không nhận được trả lời của VNPay. Hãy kiểm tra giao dịch trên trang quản trị VNPay trước khi thử lại', 502);
   }
 
