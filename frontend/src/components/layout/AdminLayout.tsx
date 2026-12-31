@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 import { useAuth } from '../../hooks/useAuth'
 import { FilmIcon } from '../icons/Icons'
+import ThemeToggle from './ThemeToggle'
 
 const adminMenu = [
   { label: 'Tổng quan', to: '/admin/dashboard' },
@@ -44,7 +45,7 @@ function AdminLayout() {
               to={item.to}
               className={({ isActive }) =>
                 `shrink-0 border-b-4 px-5 py-3 text-lg transition md:border-b-0 md:border-l-4 md:px-6 ${
-                  isActive ? 'border-sky bg-white/10 text-sky' : 'border-transparent hover:bg-white/5 hover:text-sky'
+                  isActive ? 'border-sky bg-paper/10 text-sky' : 'border-transparent hover:bg-paper/5 hover:text-sky'
                 }`
               }
             >
@@ -56,6 +57,7 @@ function AdminLayout() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex flex-wrap items-center justify-end gap-x-6 gap-y-2 bg-white px-6 py-4 shadow-sm">
+          <ThemeToggle className="text-navy/70 hover:bg-gray-100 hover:text-navy" />
           <span className="text-lg">
             Xin chào, <span className="font-semibold text-title">{user?.fullName}</span>
           </span>

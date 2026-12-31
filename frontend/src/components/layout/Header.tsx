@@ -2,17 +2,13 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '../../hooks/useAuth'
-import { MoonIcon, SearchIcon, SunIcon } from '../icons/Icons'
+import { SearchIcon } from '../icons/Icons'
 import Logo from './Logo'
 import NavBar from './NavBar'
+import ThemeToggle from './ThemeToggle'
 import UserMenu from './UserMenu'
 
-interface HeaderProps {
-  dark: boolean
-  onToggleDark: () => void
-}
-
-function Header({ dark, onToggleDark }: HeaderProps) {
+function Header() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const [keyword, setKeyword] = useState(searchParams.get('search') ?? '')
@@ -45,15 +41,7 @@ function Header({ dark, onToggleDark }: HeaderProps) {
           </form>
 
           <div className="flex shrink-0 items-center gap-4">
-            <button
-              type="button"
-              onClick={onToggleDark}
-              aria-label={dark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
-              title={dark ? 'Giao diện sáng' : 'Giao diện tối'}
-              className="rounded-full p-2 text-white/80 transition hover:bg-paper/10 hover:text-white"
-            >
-              {dark ? <SunIcon /> : <MoonIcon />}
-            </button>
+            <ThemeToggle className="text-white/80 hover:bg-paper/10 hover:text-white" />
 
             {/* Đang kiểm tra token đã lưu: tạm để trống, tránh nút Đăng nhập nháy lên rồi biến mất */}
             {!loading && (

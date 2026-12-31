@@ -11,8 +11,8 @@
       rel="stylesheet"
     />
     <script>
-      // Khách đã chọn chế độ tối: bật ngay từ đầu để trang không nháy trắng (xem src/hooks/useDarkMode.ts)
-      if (localStorage.getItem('theme') === 'dark' && !location.pathname.startsWith('/admin')) {
+      // Đã chọn chế độ tối: bật ngay từ đầu để trang không nháy trắng (xem src/hooks/useDarkMode.ts)
+      if (localStorage.getItem('theme') === 'dark') {
         document.documentElement.classList.add('dark')
       }
     </script>

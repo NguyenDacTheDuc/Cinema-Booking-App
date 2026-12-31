@@ -20,9 +20,11 @@
   --text-color-red-600: #e7000b;
   --border-color-navy: #1d2b45;
   --background-color-white: #ffffff;
+  --background-color-green-700: oklch(52.7% 0.154 150.069);
+  --text-color-green-600: oklch(62.7% 0.194 149.214);
 }
 
-/* Chế độ tối của các trang khách hàng: chỉ đổi giá trị màu, không phải sửa class ở từng trang.
+/* Chế độ tối của cả trang khách hàng và trang quản trị: chỉ đổi giá trị màu, không phải sửa class ở từng trang.
    Nền xám xanh thay vì đen tuyền, chữ trắng ngà và màu nhấn dịu hơn để nhìn lâu không mỏi mắt */
 :root.dark {
   color-scheme: dark;
@@ -34,6 +36,8 @@
   --color-gray-200: #333c4a;
   --color-gray-300: #465163;
   --color-gray-400: #7f8a9b;
+  --color-gray-500: #97a1b0;
+  --color-gray-600: #aeb7c4;
   --color-navy: #2a3a54;
   --color-navy-dark: #121721;
 
@@ -52,11 +56,16 @@
   --text-color-red-600: #e8908c;
   --color-red-50: #35262b;
   --color-red-100: #41292e;
+  --color-red-300: #84494c;
+  --color-red-500: #b8484a;
   --color-red-600: #b8484a;
   --color-red-700: #eba5a1;
   --color-green-100: #21392f;
   --color-green-500: #3f9468;
+  --color-green-600: #3a7a59;
   --color-green-700: #8ccba7;
+  --background-color-green-700: #2f7050;
+  --text-color-green-600: #7cc49b;
   --color-amber-50: #2d2a24;
   --color-amber-100: #3e3526;
   --color-amber-700: #dcbb7d;
