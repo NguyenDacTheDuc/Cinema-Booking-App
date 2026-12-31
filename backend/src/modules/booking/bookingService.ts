@@ -233,20 +233,6 @@ export async function lockSeats(userId: number, showtimeId: number, input: LockS
     throw new AppError(`Suất chiếu đã ngừng bán vé trực tuyến (ngừng trước giờ chiếu ${ONLINE_SALES_CUTOFF_MINUTES} phút)`, 400);
   }
 
-  // Mỗi khách chỉ được giữ ghế ở 1 suất chiếu tại 1 thời điểm
-  const holdInOtherShowtime = await prisma.ticket.findFirst({
-    where: {
-      lockedByUserId: userId,
-      status: 'locked',
-      lockedUntil: { gt: new Date() },
-      showtimeId: { not: showtimeId },
-    },
-    select: { id: true },
-  });
-  if (holdInOtherShowtime) {
-    throw new AppError('Bạn đang giữ ghế ở một suất chiếu khác, vui lòng hoàn tất thanh toán trước khi chọn suất chiếu mới', 409);
-  }
-
   // Mỗi ghế của phòng đã có sẵn 1 vé khi tạo suất chiếu,
   // thiếu vé nghĩa là có ghế không thuộc phòng chiếu của suất này hoặc admin vừa xóa
   const validTicketCount = await prisma.ticket.count({
@@ -256,16 +242,33 @@ export async function lockSeats(userId: number, showtimeId: number, input: LockS
     throw new AppError('Có ghế không còn trong phòng chiếu này, vui lòng tải lại trang', 400);
   }
 
-  // Các ghế khách đang giữ ở suất này (nếu có) sẽ được nhả trước khi giữ ghế mới.
-  // Lấy kèm hạn giữ để ghế mới dùng chung hạn giữ cũ.
-  const myOldTickets = await prisma.ticket.findMany({
-    where: { showtimeId, lockedByUserId: userId, status: 'locked' },
-    select: { id: true, lockedUntil: true },
-  });
-
   try {
     await prisma.$transaction(async (tx) => {
+      // Khóa dòng của khách: các yêu cầu giữ ghế của cùng 1 người phải chạy lần lượt,
+      // nếu không, 2 yêu cầu cùng lúc sẽ cùng thấy "chưa giữ suất nào" và giữ được cả 2 suất
+      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
       const now = new Date();
+
+      // Mỗi khách chỉ được giữ ghế ở 1 suất chiếu tại 1 thời điểm
+      const holdInOtherShowtime = await tx.ticket.findFirst({
+        where: {
+          lockedByUserId: userId,
+          status: 'locked',
+          lockedUntil: { gt: now },
+          showtimeId: { not: showtimeId },
+        },
+        select: { id: true },
+      });
+      if (holdInOtherShowtime) {
+        throw new AppError('Bạn đang giữ ghế ở một suất chiếu khác, vui lòng hoàn tất thanh toán trước khi chọn suất chiếu mới', 409);
+      }
+
+      // Các ghế khách đang giữ ở suất này (nếu có) sẽ được nhả trước khi giữ ghế mới.
+      // Lấy kèm hạn giữ để ghế mới dùng chung hạn giữ cũ.
+      const myOldTickets = await tx.ticket.findMany({
+        where: { showtimeId, lockedByUserId: userId, status: 'locked' },
+        select: { id: true, lockedUntil: true },
+      });
 
       // Thời hạn giữ ghế tính từ lần giữ đầu tiên: chọn thêm hay bỏ bớt ghế không làm đồng hồ quay lại 5 phút
       // (tránh bấm liên tục để giữ ghế mãi). Chưa giữ ghế nào còn hạn thì tính 5 phút từ bây giờ.
