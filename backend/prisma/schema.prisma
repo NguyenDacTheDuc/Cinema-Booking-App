@@ -39,8 +39,17 @@ enum TicketStatus {
 }
 
 enum BookingStatus {
+  pending // chờ thanh toán
+  confirmed // đã thanh toán
+  expired // hết hạn thanh toán
+  cancelled // khách tự hủy khi chưa thanh toán
+}
+
+enum PaymentStatus {
   pending
-  confirmed
+  success
+  failed
+  refund_required // VNPay đã thu tiền nhưng không giao được vé, phải hoàn lại
 }
 
 model SeatType {
@@ -172,12 +181,36 @@ model Booking {
   totalAmount Decimal       @db.Decimal(10, 2) // tiền vé + tiền bắp nước
   foodAmount  Decimal       @default(0) @db.Decimal(10, 2) // riêng tiền bắp nước
   status      BookingStatus @default(pending)
+  expiresAt   DateTime? // đơn chờ thanh toán: các ghế được giữ tới lúc này
+  seats       Json? // ghế và giá lúc tạo đơn, còn lại cả khi ghế đã nhả (đơn hết hạn, đã hủy)
   checkedInAt DateTime? // lúc nhân viên soát vé cho vào rạp, null: chưa vào
 
   user     User          @relation(fields: [userId], references: [id], onDelete: NoAction)
   showtime Showtime      @relation(fields: [showtimeId], references: [id], onDelete: NoAction)
   tickets  Ticket[]
   foods    BookingFood[]
+  payments Payment[]
+
+  @@index([userId, status])
+}
+
+// 1 lần thanh toán qua VNPay. Một đơn có thể thanh toán lại nhiều lần nếu lần trước thất bại
+model Payment {
+  id            Int           @id @default(autoincrement())
+  bookingId     Int
+  txnRef        String        @unique @db.VarChar(40) // mã giao dịch gửi sang VNPay
+  amount        Decimal       @db.Decimal(10, 2)
+  status        PaymentStatus @default(pending)
+  responseCode  String?       @db.VarChar(10) // mã kết quả VNPay trả về, 00 là thành công
+  transactionNo String?       @db.VarChar(30) // mã giao dịch bên VNPay
+  bankCode      String?       @db.VarChar(20)
+  confirmedBy   String?       @db.VarChar(10) // nhận kết quả qua đâu: "ipn" hoặc "return"
+  createdAt     DateTime      @default(now())
+  completedAt   DateTime?
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: NoAction)
+
+  @@index([bookingId])
 }
 
 enum FoodCategory {

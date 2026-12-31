@@ -2,7 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import { DEFAULT_CORS_ORIGINS } from './config/constants';
+import { getCorsOrigins } from './config/constants';
 import { errorHandler } from './middlewares/errorHandler';
 import authRoute from './modules/auth/authRoute';
 import genreRoute from './modules/genre/genreRoute';
@@ -14,6 +14,7 @@ import roomRoute from './modules/room/roomRoute';
 import seatRoute from './modules/seat/seatRoute';
 import showtimeRoute from './modules/showtime/showtimeRoute';
 import bookingRoute from './modules/booking/bookingRoute';
+import paymentRoute from './modules/payment/paymentRoute';
 import foodRoute from './modules/food/foodRoute';
 import dashboardRoute from './modules/dashboard/dashboardRoute';
 
@@ -24,8 +25,7 @@ const PORT = process.env.PORT || 3000;
 app.set('trust proxy', 1);
 
 // Chỉ cho phép frontend của dự án gọi API từ trình duyệt
-const corsOrigins = (process.env.CORS_ORIGINS || DEFAULT_CORS_ORIGINS).split(',').map((origin) => origin.trim());
-app.use(cors({ origin: corsOrigins }));
+app.use(cors({ origin: getCorsOrigins() }));
 app.use(helmet());
 app.use(express.json());
 app.use('/api/auth', authRoute);
@@ -38,6 +38,7 @@ app.use('/api', roomRoute);
 app.use('/api', seatRoute);
 app.use('/api/showtimes', showtimeRoute);
 app.use('/api', bookingRoute);
+app.use('/api', paymentRoute);
 app.use('/api', foodRoute);
 app.use('/api/dashboard', dashboardRoute);
 // errorHandler bắt buộc đặt sau cùng, sau mọi route

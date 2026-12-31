@@ -44,7 +44,7 @@ const sections: LegalSection[] = [
           'Lịch chiếu được hiển thị cho 7 ngày tới và được cập nhật liên tục.',
           'Hệ thống ngừng bán vé trực tuyến trước giờ chiếu 15 phút. Sau thời điểm này, quý khách vui lòng mua vé trực tiếp tại quầy.',
           'Mỗi lần đặt được chọn tối đa 8 ghế trong cùng một suất chiếu.',
-          'Ghế được giữ trong 5 phút kể từ lần chọn ghế đầu tiên. Hết thời gian mà chưa thanh toán, ghế sẽ tự động được nhả cho khách khác.',
+          'Ghế được giữ trong 5 phút kể từ lần chọn ghế đầu tiên. Khi đã chuyển sang VNPay, quý khách có 10 phút để hoàn tất thanh toán. Hết thời gian mà chưa thanh toán, ghế sẽ tự động được nhả cho khách khác.',
           'Mỗi tài khoản chỉ giữ ghế ở một suất chiếu tại một thời điểm.',
           <>
             Giá vé tính theo loại ghế và được chốt tại thời điểm thanh toán. Xem chi tiết tại{' '}
@@ -88,9 +88,9 @@ const sections: LegalSection[] = [
     title: 'Thanh toán',
     content: (
       <>
-        <p>Quý khách có thể lựa chọn một trong các phương thức thanh toán sau:</p>
+        <p>Quý khách thanh toán qua cổng VNPay bằng một trong các hình thức sau:</p>
         <BulletList
-          items={['Ví điện tử.', 'Thẻ ATM nội địa / Internet Banking.', 'Thẻ quốc tế (Visa, Mastercard, JCB).']}
+          items={['Mã QR.', 'Thẻ ATM nội địa hoặc tài khoản ngân hàng.', 'Thẻ quốc tế (Visa, Mastercard, JCB).']}
         />
         <p>
           Đơn đặt vé chỉ được xác nhận khi thanh toán thành công. Thông tin thanh toán được xử lý theo{' '}
@@ -100,8 +100,8 @@ const sections: LegalSection[] = [
           , Cinema Booking không lưu trữ thông tin thẻ của quý khách.
         </p>
         <NoteBox>
-          Website hiện đang vận hành ở chế độ <span className="font-semibold">thanh toán mô phỏng</span>: hệ thống không
-          kết nối cổng thanh toán và không phát sinh giao dịch tiền thật.
+          Website hiện đang chạy trên <span className="font-semibold">môi trường thử nghiệm</span> của cổng thanh toán, không
+          phát sinh giao dịch tiền thật.
         </NoteBox>
       </>
     ),
@@ -113,6 +113,7 @@ const sections: LegalSection[] = [
       <BulletList
         items={[
           'Vé đã thanh toán không hỗ trợ đổi suất chiếu, đổi ghế, hủy vé hoặc hoàn tiền.',
+          'Trường hợp đã trả tiền nhưng ghế hết hạn giữ và thuộc về khách khác, quý khách được hoàn lại toàn bộ số tiền.',
           'Quý khách vui lòng kiểm tra kỹ phim, rạp, suất chiếu và ghế ngồi trước khi xác nhận thanh toán.',
           'Trường hợp suất chiếu bị hủy hoặc thay đổi từ phía rạp, chúng tôi sẽ liên hệ qua email hoặc số điện thoại đã đăng ký để hỗ trợ quý khách.',
         ]}

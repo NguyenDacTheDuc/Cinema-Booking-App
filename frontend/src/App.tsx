@@ -31,6 +31,7 @@ import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
 import MovieDetailPage from './pages/MovieDetailPage'
 import NotFoundPage from './pages/NotFoundPage'
+import PaymentResultPage from './pages/PaymentResultPage'
 import RegisterPage from './pages/RegisterPage'
 import ShowtimesPage from './pages/ShowtimesPage'
 import TicketPricesPage from './pages/TicketPricesPage'
@@ -54,6 +55,8 @@ function App() {
           <Route path="showtime/:slug" element={<ShowtimesPage />} />
           <Route path="booking/:showtimeId" element={<BookingPage />} />
           <Route path="foods" element={<FoodMenuPage />} />
+          {/* VNPay đưa khách về đây, không cần đăng nhập vì backend kiểm tra chữ ký */}
+          <Route path="payment/result" element={<PaymentResultPage />} />
           <Route path="ticket-prices" element={<TicketPricesPage />} />
           <Route path="contact" element={<ContactPage />} />
           <Route path="login" element={<LoginPage />} />

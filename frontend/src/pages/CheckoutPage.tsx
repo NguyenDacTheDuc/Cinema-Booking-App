@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { getErrorMessage } from '../api/axiosClient'
-import { createBooking, getSeatMap } from '../api/bookingApi'
+import { createBooking, getPaymentConfig, getSeatMap } from '../api/bookingApi'
 import { getFoods } from '../api/foodApi'
 import { getShowtimeById } from '../api/showtimeApi'
 import BookingSteps from '../components/booking/BookingSteps'
@@ -20,7 +20,7 @@ const PROCESSING_MS = 1500
 
 type PaymentMethod = 'wallet' | 'bank' | 'card'
 
-// Thanh toán mô phỏng: chỉ để khách chọn, không kết nối cổng thanh toán thật
+// Chỉ dùng khi backend chưa cấu hình VNPay (thanh toán mô phỏng), không kết nối cổng thanh toán
 const paymentMethods: { value: PaymentMethod; label: string; description: string; app: string; icon: ReactNode }[] = [
   {
     value: 'wallet',
@@ -221,7 +221,8 @@ function PaymentQrModal({
   )
 }
 
-// Trang thanh toán (mô phỏng) các ghế đang giữ của 1 suất chiếu: /checkout/:showtimeId
+// Trang thanh toán các ghế đang giữ của 1 suất chiếu: /checkout/:showtimeId.
+// Có VNPay: tạo đơn chờ thanh toán rồi chuyển sang trang VNPay. Chưa có: thanh toán mô phỏng
 function CheckoutPage() {
   const showtimeId = Number(useParams().showtimeId)
   const { user } = useAuth()
@@ -234,6 +235,8 @@ function CheckoutPage() {
   // Ghế đang giữ nằm ở backend nên F5 hay mở lại trang vẫn lấy lại được
   const [reloadKey, setReloadKey] = useState(0)
   const { data: seats, error: seatError } = useFetch(() => getSeatMap(showtimeId), [showtimeId, reloadKey])
+
+  const { data: config, error: configError } = useFetch(() => getPaymentConfig(), [reloadKey])
 
   // Bắp nước mua kèm: id món -> số lượng
   const { data: foods, error: foodError } = useFetch(() => getFoods(), [reloadKey])
@@ -252,6 +255,15 @@ function CheckoutPage() {
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000)
     return () => window.clearInterval(timer)
+  }, [])
+
+  // Từ trang VNPay bấm Back: trình duyệt có thể hiện lại trang cũ đang quay vòng, tải lại cho đúng
+  useEffect(() => {
+    function handlePageShow(e: PageTransitionEvent) {
+      if (e.persisted) window.location.reload()
+    }
+    window.addEventListener('pageshow', handlePageShow)
+    return () => window.removeEventListener('pageshow', handlePageShow)
   }, [])
 
   const mySeats = (seats ?? []).filter((seat) => seat.isMine)
@@ -287,20 +299,24 @@ function CheckoutPage() {
     return () => window.clearTimeout(timer)
   }, [hasSeats, lockedUntil, paying])
 
-  // Bấm "Tôi đã thanh toán" trong cửa sổ QR: đóng cửa sổ, hiện "Đang xử lý" rồi tạo đơn
+  // Tạo đơn. Có VNPay thì chuyển sang trang VNPay, thanh toán mô phỏng thì có vé luôn
   async function handlePay() {
     if (!holdActive || !agreed || paying) return
     setShowQr(false)
     setPaying(true)
     try {
-      // Chạy song song: gọi API tạo đơn và chờ giả lập cổng thanh toán
-      const [booking] = await Promise.all([
+      // Thanh toán mô phỏng: chờ thêm một chút như cổng thanh toán đang xử lý
+      const [{ booking, paymentUrl }] = await Promise.all([
         createBooking(
           showtimeId,
           selectedFoods.map((food) => ({ foodId: food.id, quantity: quantities[food.id] })),
         ),
-        wait(PROCESSING_MS),
+        config?.vnpay ? null : wait(PROCESSING_MS),
       ])
+      if (paymentUrl) {
+        window.location.assign(paymentUrl)
+        return
+      }
       // replace: bấm Back từ trang vé không quay lại trang thanh toán nữa
       navigate(`/tickets/${booking.id}`, { replace: true, state: { justBooked: true } })
     } catch (err) {
@@ -349,7 +365,12 @@ function CheckoutPage() {
           <div className="mx-auto max-w-xl rounded-lg bg-white p-10 text-center shadow-sm">
             <p className="text-xl font-bold">Bạn chưa giữ ghế nào</p>
             <p className="mt-2 text-navy/70">
-              Có thể bạn chưa chọn ghế hoặc thời gian giữ ghế đã hết. Vui lòng chọn ghế trước khi thanh toán.
+              Có thể bạn chưa chọn ghế hoặc thời gian giữ ghế đã hết. Nếu bạn vừa rời trang VNPay, đơn đang chờ thanh toán
+              nằm trong{' '}
+              <Link to="/account/tickets" className="font-semibold text-title hover:underline">
+                Vé của tôi
+              </Link>
+              .
             </p>
             <Link
               to={`/booking/${showtimeId}`}
@@ -429,43 +450,54 @@ function CheckoutPage() {
                 </Card>
               )}
 
-              {/* Phương thức thanh toán (mô phỏng) */}
               <Card title="Phương thức thanh toán">
-                <div className="grid gap-3 sm:grid-cols-3">
-                  {paymentMethods.map((item) => {
-                    const selected = item.value === method
-                    return (
-                      <label
-                        key={item.value}
-                        className={`flex cursor-pointer flex-col gap-2 rounded-lg border-2 p-4 transition ${
-                          selected ? 'border-sky bg-sky/5' : 'border-gray-200 hover:border-sky/50'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="paymentMethod"
-                          value={item.value}
-                          checked={selected}
-                          onChange={() => setMethod(item.value)}
-                          className="sr-only"
-                        />
-                        <span className="flex items-center justify-between">
-                          <span className={selected ? 'text-title' : 'text-navy/60'}>{item.icon}</span>
-                          <span
-                            className={`size-5 rounded-full border-2 ${
-                              selected ? 'border-title bg-title shadow-[inset_0_0_0_3px_white]' : 'border-gray-300'
-                            }`}
-                            aria-hidden="true"
+                {!config && !configError && <p className="text-navy/60">Đang tải...</p>}
+                {configError && !config && <p className="text-red-600">{configError}</p>}
+                {config?.vnpay && (
+                  <div className="rounded-lg border-2 border-sky bg-sky/5 p-4">
+                    <p className="font-semibold">Cổng thanh toán VNPay</p>
+                    <p className="mt-1 text-sm text-navy/70">
+                      Thẻ ATM nội địa, tài khoản ngân hàng, mã QR hoặc thẻ quốc tế. Bạn sẽ được chuyển sang trang VNPay và có 10
+                      phút để hoàn tất.
+                    </p>
+                    <p className="mt-2 text-sm text-navy/70">Môi trường thử nghiệm: không trừ tiền thật.</p>
+                  </div>
+                )}
+                {config && !config.vnpay && (
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    {paymentMethods.map((item) => {
+                      const selected = item.value === method
+                      return (
+                        <label
+                          key={item.value}
+                          className={`flex cursor-pointer flex-col gap-2 rounded-lg border-2 p-4 transition ${
+                            selected ? 'border-sky bg-sky/5' : 'border-gray-200 hover:border-sky/50'
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="paymentMethod"
+                            value={item.value}
+                            checked={selected}
+                            onChange={() => setMethod(item.value)}
+                            className="sr-only"
                           />
-                        </span>
-                        <span className="font-semibold">{item.label}</span>
-                        <span className="text-sm text-navy/60">{item.description}</span>
-                      </label>
-                    )
-                  })}
-                </div>
-
-                {/* Thanh toan mo phong */}
+                          <span className="flex items-center justify-between">
+                            <span className={selected ? 'text-title' : 'text-navy/60'}>{item.icon}</span>
+                            <span
+                              className={`size-5 rounded-full border-2 ${
+                                selected ? 'border-title bg-title shadow-[inset_0_0_0_3px_white]' : 'border-gray-300'
+                              }`}
+                              aria-hidden="true"
+                            />
+                          </span>
+                          <span className="font-semibold">{item.label}</span>
+                          <span className="text-sm text-navy/60">{item.description}</span>
+                        </label>
+                      )
+                    })}
+                  </div>
+                )}
               </Card>
             </div>
 
@@ -522,11 +554,11 @@ function CheckoutPage() {
 
               <button
                 type="button"
-                onClick={() => setShowQr(true)}
-                disabled={!holdActive || !agreed || paying}
+                onClick={() => (config?.vnpay ? handlePay() : setShowQr(true))}
+                disabled={!config || !holdActive || !agreed || paying}
                 className="mt-5 w-full rounded bg-title px-8 py-3 text-lg font-semibold text-white transition hover:bg-navy disabled:cursor-not-allowed disabled:bg-gray-300"
               >
-                Xác nhận thanh toán
+                {config?.vnpay ? 'Thanh toán qua VNPay' : 'Xác nhận thanh toán'}
               </button>
               <Link
                 to={`/booking/${showtimeId}`}
@@ -569,7 +601,7 @@ function CheckoutPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="status">
           <div className="w-full max-w-sm rounded-lg bg-white p-8 text-center shadow-xl">
             <span className="mx-auto block size-12 animate-spin rounded-full border-4 border-sky/30 border-t-title" />
-            <p className="mt-5 text-xl font-bold">Đang xử lý thanh toán...</p>
+            <p className="mt-5 text-xl font-bold">{config?.vnpay ? 'Đang chuyển sang VNPay...' : 'Đang xử lý thanh toán...'}</p>
             <p className="mt-2 text-navy/70">Vui lòng không tắt hoặc tải lại trang.</p>
           </div>
         </div>

@@ -3,7 +3,8 @@ import { getAdminBookings } from '../../api/bookingApi'
 import Modal from '../../components/admin/Modal'
 import Pagination from '../../components/common/Pagination'
 import { useFetch } from '../../hooks/useFetch'
-import type { AdminBooking, BookingStatus } from '../../types/booking'
+import type { AdminBooking, BookingStatus, PaymentStatus } from '../../types/booking'
+import { bookingStatusStyles, getBookingBadge } from '../../utils/bookingStatus'
 import { formatDate } from '../../utils/format'
 
 // ======================= Hàm hỗ trợ =======================
@@ -26,13 +27,15 @@ function getSeatLabels(booking: AdminBooking) {
   return booking.tickets.map((ticket) => `${ticket.seat.rowLabel}${ticket.seat.columnNumber}`).join(', ')
 }
 
-const statusStyles: Record<BookingStatus, { label: string; className: string }> = {
-  confirmed: { label: 'Đã xác nhận', className: 'bg-green-100 text-green-700' },
-  pending: { label: 'Chờ thanh toán', className: 'bg-amber-100 text-amber-700' },
+const paymentLabels: Record<PaymentStatus, string> = {
+  pending: 'Chưa có kết quả',
+  success: 'Thành công',
+  failed: 'Không thành công',
+  refund_required: 'Cần hoàn tiền',
 }
 
-function StatusBadge({ status }: { status: BookingStatus }) {
-  const style = statusStyles[status]
+function StatusBadge({ booking }: { booking: AdminBooking }) {
+  const style = getBookingBadge(booking)
   return (
     <span className={`whitespace-nowrap rounded-full px-3 py-1 text-sm font-semibold ${style.className}`}>{style.label}</span>
   )
@@ -96,7 +99,7 @@ function BookingDetailModal({ booking, onClose }: { booking: AdminBooking; onClo
           <div>
             <p className="text-sm text-navy/60">Trạng thái</p>
             <div className="mt-1">
-              <StatusBadge status={booking.status} />
+              <StatusBadge booking={booking} />
             </div>
           </div>
         </div>
@@ -140,6 +143,35 @@ function BookingDetailModal({ booking, onClose }: { booking: AdminBooking; onClo
           </tr>
         </tfoot>
       </table>
+
+      {/* Các lần thanh toán qua VNPay. Đơn thanh toán mô phỏng trước đây thì không có */}
+      {booking.payments.length > 0 && (
+        <div className="mt-6">
+          <p className="text-lg font-bold">Giao dịch VNPay</p>
+          <ul className="mt-2 space-y-2">
+            {booking.payments.map((payment) => (
+              <li key={payment.id} className="rounded border border-gray-200 px-4 py-3">
+                <div className="flex flex-wrap justify-between gap-2">
+                  <span className={`font-semibold ${payment.status === 'refund_required' ? 'text-red-600' : ''}`}>
+                    {paymentLabels[payment.status]}
+                  </span>
+                  <span className="font-semibold">{formatMoney(payment.amount)}</span>
+                </div>
+                <p className="mt-1 break-all text-sm text-navy/60">
+                  Mã giao dịch {payment.txnRef}
+                  {payment.transactionNo && ` · Mã VNPay ${payment.transactionNo}`}
+                  {payment.bankCode && ` · ${payment.bankCode}`}
+                  {payment.responseCode && ` · Mã kết quả ${payment.responseCode}`}
+                </p>
+                <p className="text-sm text-navy/60">
+                  {formatDateTime(payment.completedAt ?? payment.createdAt)}
+                  {payment.confirmedBy && ` · Nhận kết quả qua ${payment.confirmedBy === 'ipn' ? 'IPN' : 'trình duyệt của khách'}`}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </Modal>
   )
 }
@@ -201,8 +233,11 @@ function BookingManagementPage() {
           aria-label="Trạng thái"
         >
           <option value="">Tất cả trạng thái</option>
-          <option value="confirmed">Đã xác nhận</option>
-          <option value="pending">Chờ thanh toán</option>
+          {Object.entries(bookingStatusStyles).map(([value, { label }]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
         </select>
         {data && (
           <p className="text-navy/70 sm:ml-auto">
@@ -257,7 +292,7 @@ function BookingManagementPage() {
                   <td className="whitespace-nowrap px-4 py-3 text-right font-semibold">{formatMoney(booking.totalAmount)}</td>
                   <td className="px-4 py-3">{formatDateTime(booking.createdAt)}</td>
                   <td className="px-4 py-3">
-                    <StatusBadge status={booking.status} />
+                    <StatusBadge booking={booking} />
                   </td>
                   <td className="px-4 py-3 text-center">
                     <button

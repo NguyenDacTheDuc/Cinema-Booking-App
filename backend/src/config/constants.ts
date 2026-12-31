@@ -2,6 +2,10 @@ export const DEFAULT_SEAT_TYPE_ID = 1;
 export const CLEANING_MINUTES = 15;
 export const SEAT_LOCK_MINUTES = 5;
 export const ONLINE_SALES_CUTOFF_MINUTES = 15;
+// Bấm thanh toán xong, khách có chừng này phút để trả tiền trên trang VNPay.
+// Ghế được giữ thêm vài phút sau đó, phòng khi VNPay báo kết quả trễ.
+export const PAYMENT_MINUTES = 10;
+export const PAYMENT_GRACE_MINUTES = 2;
 export const MAX_SEATS_PER_BOOKING = 8;
 export const MAX_FOOD_QUANTITY = 10; // số phần tối đa của mỗi món trong 1 đơn
 export const CHECK_IN_EARLY_MINUTES = 60; // suất chiếu ngay sau nửa đêm: cho vào sớm từ ngày hôm trước
@@ -30,3 +34,8 @@ export const MAX_EMAILS_PER_IP = 20;
 // Các trang web được phép gọi API từ trình duyệt (CORS).
 // Đổi tên miền thì đặt biến CORS_ORIGINS, nhiều địa chỉ cách nhau bằng dấu phẩy.
 export const DEFAULT_CORS_ORIGINS = 'http://localhost:5173,https://thientruongcinema.onrender.com';
+
+
+export function getCorsOrigins(): string[] {
+  return (process.env.CORS_ORIGINS || DEFAULT_CORS_ORIGINS).split(',').map((origin) => origin.trim());
+}

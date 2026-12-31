@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import * as bookingService from './bookingService';
 import * as checkInService from './checkInService';
+import * as paymentService from '../payment/paymentService';
 import { sendSuccess } from '../../utils/apiResponse';
 import { parseId } from '../../utils/parseId';
 import { AppError } from '../../utils/appError';
@@ -30,8 +31,16 @@ export async function lockSeats(req: Request, res: Response) {
 
 export async function createBooking(req: Request, res: Response) {
   const userId = req.user!.userId;
-  const booking = await bookingService.createBooking(userId, req.body);
-  sendSuccess(res, booking, 201);
+  // Chưa cấu hình VNPay thì thanh toán mô phỏng: đơn được xác nhận ngay
+  const online = paymentService.isVnpayEnabled();
+  const booking = await bookingService.createBooking(userId, req.body, online ? 'pending' : 'confirmed');
+  const paymentUrl = online ? await paymentService.createPaymentUrl(userId, booking.id, req) : null;
+  sendSuccess(res, { booking, paymentUrl }, 201);
+}
+
+export async function cancelBooking(req: Request, res: Response) {
+  const booking = await bookingService.cancelBooking(req.user!.userId, parseId(req.params.id));
+  sendSuccess(res, booking);
 }
 
 export async function getMyBookings(req: Request, res: Response) {

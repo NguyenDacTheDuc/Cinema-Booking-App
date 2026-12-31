@@ -1,13 +1,16 @@
 import { randomInt } from 'crypto';
 import { Prisma } from '@prisma/client';
 import prisma from '../../config/prisma';
-import { SEAT_LOCK_MINUTES, ONLINE_SALES_CUTOFF_MINUTES } from '../../config/constants';
+import { SEAT_LOCK_MINUTES, ONLINE_SALES_CUTOFF_MINUTES, PAYMENT_GRACE_MINUTES, PAYMENT_MINUTES } from '../../config/constants';
 import { AppError } from '../../utils/appError';
 import { JwtPayload } from '../../utils/jwt';
 import { formatDate, formatTime, getShowtimeStartAt } from '../../utils/dateTime';
 import { BookingListQuery, LockSeatsInput, CreateBookingInput } from './bookingValidator';
 
 const MS_PER_MINUTE = 60 * 1000;
+
+const PENDING_BOOKING_MESSAGE =
+  'Bạn có đơn đang chờ thanh toán, vui lòng vào Vé của tôi để thanh toán tiếp hoặc hủy đơn đó trước khi chọn ghế mới';
 
 const SEATS_TAKEN_MESSAGE = 'Một số ghế bạn chọn vừa có người khác giữ hoặc đã được đặt, vui lòng chọn ghế khác';
 
@@ -69,6 +72,21 @@ export const bookingInclude = {
     select: { quantity: true, priceAtBooking: true, food: { select: { id: true, name: true } } },
     orderBy: { foodId: 'asc' },
   },
+  payments: {
+    select: {
+      id: true,
+      txnRef: true,
+      amount: true,
+      status: true,
+      responseCode: true,
+      transactionNo: true,
+      bankCode: true,
+      confirmedBy: true,
+      createdAt: true,
+      completedAt: true,
+    },
+    orderBy: { id: 'asc' },
+  },
 } satisfies Prisma.BookingInclude;
 
 // Admin xem tất cả đơn: kèm thêm người đặt
@@ -79,10 +97,27 @@ const adminBookingInclude = {
 
 type BookingWithRelations = Prisma.BookingGetPayload<{ include: typeof bookingInclude }>;
 
+// Ghế lưu trong cột Booking.seats, cùng dạng với bookingInclude.tickets
+export type BookedSeat = {
+  id: number;
+  priceAtBooking: string;
+  seat: { id: number; rowLabel: string; columnNumber: number; seatType: { id: number; name: string } };
+};
+
 // Trả ngày giờ suất chiếu dạng "YYYY-MM-DD" và "HH:mm" (giống module showtime)
 export function formatBooking<T extends BookingWithRelations>(booking: T) {
+  const { seats, expiresAt, ...rest } = booking;
+  // Hạn trả tiền trên VNPay. Trả số mili giây còn lại vì đồng hồ máy khách có thể lệch với server
+  const payMsLeft =
+    booking.status === 'pending' && expiresAt
+      ? Math.max(expiresAt.getTime() - PAYMENT_GRACE_MINUTES * MS_PER_MINUTE - Date.now(), 0)
+      : null;
+  // Đơn hết hạn hoặc đã hủy thì ghế đã nhả (có thể đã thuộc về người khác): hiện lại ghế lúc tạo đơn
+  const released = booking.status === 'expired' || booking.status === 'cancelled';
   return {
-    ...booking,
+    ...rest,
+    payMsLeft,
+    tickets: released && seats ? (seats as BookedSeat[]) : booking.tickets,
     showtime: {
       ...booking.showtime,
       showDate: formatDate(booking.showtime.showDate),
@@ -109,6 +144,15 @@ function generateBookingCode(): string {
   return code;
 }
 
+// Dữ liệu của 1 vé khi được nhả ra cho người khác
+export const RELEASED_TICKET = {
+  status: 'available',
+  lockedByUserId: null,
+  lockedUntil: null,
+  bookingId: null,
+  priceAtBooking: null,
+} as const;
+
 // Prisma P2002: trùng giá trị cột unique. Lúc tạo đơn chỉ có thể là trùng mã đặt vé.
 function isDuplicateBookingCode(err: unknown): boolean {
   return err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002';
@@ -116,7 +160,7 @@ function isDuplicateBookingCode(err: unknown): boolean {
 
 // Prisma P2034: transaction thất bại do xung đột ghi hoặc deadlock
 // (xảy ra khi nhiều người tranh cùng ghế trong cùng một khoảnh khắc)
-function isWriteConflict(err: unknown): boolean {
+export function isWriteConflict(err: unknown): boolean {
   return err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2034';
 }
 
@@ -136,8 +180,22 @@ async function findShowtimeOrThrow(showtimeId: number) {
 async function releaseExpiredLocks(showtimeId: number) {
   await prisma.ticket.updateMany({
     where: { showtimeId, status: 'locked', lockedUntil: { lte: new Date() } },
-    data: { status: 'available', lockedByUserId: null, lockedUntil: null },
+    data: RELEASED_TICKET,
   });
+}
+
+// Đổi các đơn quá hạn thanh toán sang "hết hạn". Chạy mỗi khi đọc đơn, giống cách nhả ghế ở trên.
+// Ghế của đơn có cùng hạn (lockedUntil = expiresAt) nên lúc này cũng đã được nhả.
+async function expirePendingBookings(where: Prisma.BookingWhereInput) {
+  await prisma.booking.updateMany({
+    where: { ...where, status: 'pending', expiresAt: { lte: new Date() } },
+    data: { status: 'expired' },
+  });
+}
+
+// Khóa dòng của khách: các yêu cầu giữ ghế, đặt vé của cùng 1 người phải chạy lần lượt.
+async function lockUser(tx: Prisma.TransactionClient, userId: number) {
+  await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
 }
 
 // Các ghế khách đang giữ (còn hạn) ở 1 suất chiếu, kèm tổng tiền tạm tính
@@ -164,6 +222,13 @@ async function getMyHold(userId: number, showtimeId: number) {
 // - Vừa thanh toán xong (bấm nút thanh toán lần 2) -> báo đã thanh toán
 // - Còn lại: chưa giữ ghế hoặc đã hết thời gian giữ
 async function getMissingHoldError(userId: number, showtimeId: number): Promise<AppError> {
+  const pendingBooking = await prisma.booking.findFirst({
+    where: { userId, showtimeId, status: 'pending', expiresAt: { gt: new Date() } },
+    select: { id: true },
+  });
+  if (pendingBooking) {
+    return new AppError(PENDING_BOOKING_MESSAGE, 409);
+  }
   const recentBooking = await prisma.booking.findFirst({
     where: {
       userId,
@@ -202,12 +267,14 @@ export async function getSeatMap(showtimeId: number, userId: number | null) {
 
   const tickets = await prisma.ticket.findMany({
     where: { showtimeId, seat: { isRemoved: false } },
-    select: { status: true, lockedByUserId: true, lockedUntil: true, seat: { select: seatSelect } },
+    select: { status: true, bookingId: true, lockedByUserId: true, lockedUntil: true, seat: { select: seatSelect } },
     orderBy: ticketOrderBy,
   });
 
   return tickets.map((ticket) => {
-    const isMine = userId !== null && ticket.status === 'locked' && ticket.lockedByUserId === userId;
+    // Ghế đã nằm trong đơn chờ thanh toán thì không chọn lại được ở sơ đồ ghế nữa
+    const isMine =
+      userId !== null && ticket.status === 'locked' && ticket.lockedByUserId === userId && ticket.bookingId === null;
     return {
       ...ticket.seat,
       status: ticket.status,
@@ -244,10 +311,18 @@ export async function lockSeats(userId: number, showtimeId: number, input: LockS
 
   try {
     await prisma.$transaction(async (tx) => {
-      // Khóa dòng của khách: các yêu cầu giữ ghế của cùng 1 người phải chạy lần lượt,
-      // nếu không, 2 yêu cầu cùng lúc sẽ cùng thấy "chưa giữ suất nào" và giữ được cả 2 suất
-      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
+      // Không khóa thì 2 yêu cầu cùng lúc sẽ cùng thấy "chưa giữ suất nào" và giữ được cả 2 suất
+      await lockUser(tx, userId);
       const now = new Date();
+
+      // Đang có đơn chờ thanh toán: phải trả tiền hoặc hủy đơn đó trước
+      const pendingBooking = await tx.booking.findFirst({
+        where: { userId, status: 'pending', expiresAt: { gt: now } },
+        select: { id: true },
+      });
+      if (pendingBooking) {
+        throw new AppError(PENDING_BOOKING_MESSAGE, 409);
+      }
 
       // Mỗi khách chỉ được giữ ghế ở 1 suất chiếu tại 1 thời điểm
       const holdInOtherShowtime = await tx.ticket.findFirst({
@@ -280,7 +355,7 @@ export async function lockSeats(userId: number, showtimeId: number, input: LockS
       if (myOldTickets.length > 0) {
         await tx.ticket.updateMany({
           where: { id: { in: myOldTickets.map((t) => t.id) }, lockedByUserId: userId, status: 'locked' },
-          data: { status: 'available', lockedByUserId: null, lockedUntil: null },
+          data: RELEASED_TICKET,
         });
       }
 
@@ -299,6 +374,9 @@ export async function lockSeats(userId: number, showtimeId: number, input: LockS
           status: 'locked',
           lockedByUserId: userId,
           lockedUntil,
+          // Ghế có thể còn dính đơn chờ thanh toán đã hết hạn của người trước
+          bookingId: null,
+          priceAtBooking: null,
         },
       });
 
@@ -318,16 +396,26 @@ export async function lockSeats(userId: number, showtimeId: number, input: LockS
   return getMyHold(userId, showtimeId);
 }
 
-// Chuyển các ghế khách đang giữ (còn hạn) thành vé đã đặt và tạo đơn, tất cả trong 1 transaction.
+// Tạo đơn từ các ghế khách đang giữ (còn hạn), tất cả trong 1 transaction.
+// - confirmed: thanh toán mô phỏng, vé được đặt luôn
+// - pending: chờ VNPay báo kết quả, ghế vẫn ở trạng thái giữ nhưng gắn với đơn và có hạn mới
 // Trả về id đơn, hoặc null nếu khách không còn giữ ghế nào.
-async function bookHeldTickets(userId: number, { showtimeId, foods }: CreateBookingInput): Promise<number | null> {
+async function bookHeldTickets(
+  userId: number,
+  { showtimeId, foods }: CreateBookingInput,
+  status: 'pending' | 'confirmed',
+): Promise<number | null> {
   return prisma.$transaction(async (tx) => {
+    await lockUser(tx, userId);
     const now = new Date();
+    const expiresAt =
+      status === 'pending' ? new Date(now.getTime() + (PAYMENT_MINUTES + PAYMENT_GRACE_MINUTES) * MS_PER_MINUTE) : null;
 
     // Chỉ lấy ghế do chính khách này giữ và còn hạn, nên không thể thanh toán ghế của người khác
     const heldTickets = await tx.ticket.findMany({
-      where: { showtimeId, lockedByUserId: userId, status: 'locked', lockedUntil: { gt: now } },
-      select: { id: true, seat: { select: { seatType: { select: { id: true, price: true } } } } },
+      where: { showtimeId, lockedByUserId: userId, status: 'locked', lockedUntil: { gt: now }, bookingId: null },
+      select: { id: true, seat: { select: seatSelect } },
+      orderBy: ticketOrderBy,
     });
     if (heldTickets.length === 0) {
       return null;
@@ -360,8 +448,12 @@ async function bookHeldTickets(userId: number, { showtimeId, foods }: CreateBook
     const bookingFoods = foods.map(({ foodId, quantity }) => ({ foodId, quantity, priceAtBooking: priceByFood.get(foodId)! }));
     const foodAmount = bookingFoods.reduce((sum, item) => sum.plus(item.priceAtBooking.times(item.quantity)), new Prisma.Decimal(0));
 
-    // Chưa tích hợp cổng thanh toán: tạo đơn ở trạng thái đã xác nhận luôn.
-    // (pending để dành cho lúc chờ cổng thanh toán báo kết quả)
+    const seats: BookedSeat[] = heldTickets.map(({ id, seat: { seatType, ...seat } }) => ({
+      id,
+      priceAtBooking: seatType.price.toString(),
+      seat: { ...seat, seatType: { id: seatType.id, name: seatType.name } },
+    }));
+
     const booking = await tx.booking.create({
       data: {
         bookingCode: generateBookingCode(),
@@ -369,24 +461,26 @@ async function bookHeldTickets(userId: number, { showtimeId, foods }: CreateBook
         showtimeId,
         totalAmount: totalAmount.plus(foodAmount),
         foodAmount,
-        status: 'confirmed',
+        status,
+        expiresAt,
+        seats,
         foods: { createMany: { data: bookingFoods } },
       },
       select: { id: true },
     });
 
-    // Chuyển vé sang booked, vẫn kèm điều kiện "khách này còn đang giữ và còn hạn":
+    // Gắn vé vào đơn, vẫn kèm điều kiện "khách này còn đang giữ và còn hạn":
     // nếu hết hạn giữ đúng lúc thanh toán thì không bán trùng ghế cho người khác
     let bookedCount = 0;
     for (const { price, ticketIds } of ticketsBySeatType.values()) {
       const { count } = await tx.ticket.updateMany({
-        where: { id: { in: ticketIds }, lockedByUserId: userId, status: 'locked', lockedUntil: { gt: now } },
+        where: { id: { in: ticketIds }, lockedByUserId: userId, status: 'locked', lockedUntil: { gt: now }, bookingId: null },
         data: {
-          status: 'booked',
           bookingId: booking.id,
           priceAtBooking: price,
-          lockedByUserId: null,
-          lockedUntil: null,
+          ...(status === 'confirmed'
+            ? { status: 'booked', lockedByUserId: null, lockedUntil: null }
+            : { lockedUntil: expiresAt }),
         },
       });
       bookedCount += count;
@@ -400,16 +494,16 @@ async function bookHeldTickets(userId: number, { showtimeId, foods }: CreateBook
   });
 }
 
-// Khách: thanh toán (giả lập) các ghế đang giữ ở 1 suất chiếu.
+// Khách: đặt các ghế đang giữ ở 1 suất chiếu. status: xem bookHeldTickets.
 // Không kiểm tra mốc ngừng bán: ghế còn trong thời gian giữ là được thanh toán.
-export async function createBooking(userId: number, input: CreateBookingInput) {
+export async function createBooking(userId: number, input: CreateBookingInput, status: 'pending' | 'confirmed' = 'confirmed') {
   const { showtimeId } = input;
   await findShowtimeOrThrow(showtimeId);
 
   let bookingId: number | null = null;
   for (let attempt = 1; attempt <= MAX_BOOKING_CODE_ATTEMPTS; attempt++) {
     try {
-      bookingId = await bookHeldTickets(userId, input);
+      bookingId = await bookHeldTickets(userId, input, status);
       break;
     } catch (err) {
       // Trùng mã đặt vé: toàn bộ đã được hủy (rollback), sinh mã mới và làm lại
@@ -432,8 +526,22 @@ export async function createBooking(userId: number, input: CreateBookingInput) {
   return findBookingDetail(bookingId);
 }
 
+// Khách: hủy đơn chưa thanh toán, nhả ghế ngay cho người khác
+export async function cancelBooking(userId: number, id: number) {
+  await prisma.$transaction(async (tx) => {
+    // Đổi trạng thái có điều kiện: VNPay báo thành công đúng lúc này thì một bên phải chờ bên kia
+    const { count } = await tx.booking.updateMany({ where: { id, userId, status: 'pending' }, data: { status: 'cancelled' } });
+    if (count === 0) {
+      throw new AppError('Đơn này không còn ở trạng thái chờ thanh toán, vui lòng tải lại trang', 409);
+    }
+    await tx.ticket.updateMany({ where: { bookingId: id, status: 'locked' }, data: RELEASED_TICKET });
+  });
+  return findBookingDetail(id);
+}
+
 // Khách: lịch sử đặt vé của chính mình, mới nhất trước
 export async function getMyBookings(userId: number) {
+  await expirePendingBookings({ userId });
   const bookings = await prisma.booking.findMany({
     where: { userId },
     include: bookingInclude,
@@ -445,6 +553,7 @@ export async function getMyBookings(userId: number) {
 // Chi tiết 1 đơn (vé điện tử): chủ đơn hoặc admin mới xem được.
 // Người khác nhận 404 thay vì 403 để không lộ việc đơn đó có tồn tại.
 export async function getBookingById(id: number, user: JwtPayload) {
+  await expirePendingBookings({ id });
   const booking = await prisma.booking.findUnique({
     where: { id },
     include: bookingInclude,
@@ -458,6 +567,7 @@ export async function getBookingById(id: number, user: JwtPayload) {
 // Admin: đơn đặt vé theo từng trang, kèm người đặt.
 // Tổng số đơn và doanh thu tính trên mọi đơn khớp bộ lọc, không chỉ trang đang xem.
 export async function getAllBookings({ page, pageSize, search, status }: BookingListQuery) {
+  await expirePendingBookings({});
   // % và _ là ký tự đại diện trong LIKE, thêm \ để tìm đúng ký tự người dùng gõ
   const contains = { contains: search.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' as const };
   const where: Prisma.BookingWhereInput = {

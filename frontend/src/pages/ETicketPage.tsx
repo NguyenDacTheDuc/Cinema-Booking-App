@@ -6,6 +6,7 @@ import BookingSteps from '../components/booking/BookingSteps'
 import { FilmIcon } from '../components/icons/Icons'
 import { useFetch } from '../hooks/useFetch'
 import type { Booking } from '../types/booking'
+import { getBookingBadge } from '../utils/bookingStatus'
 import { formatDateTime, formatMoney } from '../utils/format'
 
 const WEEKDAYS = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy']
@@ -26,16 +27,10 @@ function formatShowDate(value: string) {
 
 function getStatus(booking: Booking, now: number) {
   const { showDate, endTime } = booking.showtime
-  if (booking.checkedInAt) {
-    return { label: 'Đã vào rạp', className: 'bg-gray-200 text-navy/70' }
-  }
-  if (new Date(`${showDate}T${endTime}:00+07:00`).getTime() <= now) {
+  if (!booking.checkedInAt && new Date(`${showDate}T${endTime}:00+07:00`).getTime() <= now) {
     return { label: 'Đã chiếu', className: 'bg-gray-200 text-navy/70' }
   }
-  if (booking.status === 'pending') {
-    return { label: 'Chờ thanh toán', className: 'bg-amber-100 text-amber-700' }
-  }
-  return { label: 'Đã xác nhận', className: 'bg-green-100 text-green-700' }
+  return getBookingBadge(booking)
 }
 
 function InfoItem({ label, value }: { label: string; value: string }) {
@@ -98,6 +93,19 @@ function ETicketPage() {
     return (
       <div className="mx-auto max-w-7xl px-4 py-16 text-center">
         <p className="text-2xl font-bold">{error ?? 'Không tìm thấy vé'}</p>
+        <Link to="/account/tickets" className="mt-4 inline-block text-lg text-title hover:underline">
+          Xem vé của tôi
+        </Link>
+      </div>
+    )
+  }
+
+  // Chưa thanh toán xong thì chưa có vé, không hiện mã QR
+  if (booking.status !== 'confirmed') {
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-16 text-center">
+        <p className="text-2xl font-bold">Đơn này chưa có vé điện tử</p>
+        <p className="mt-2 text-lg text-navy/70">Trạng thái: {getBookingBadge(booking).label}</p>
         <Link to="/account/tickets" className="mt-4 inline-block text-lg text-title hover:underline">
           Xem vé của tôi
         </Link>

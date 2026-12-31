@@ -32,7 +32,7 @@ export const bookingListQuerySchema = z.object({
   page: z.coerce.number('Số trang không hợp lệ').int('Số trang không hợp lệ').min(1, 'Số trang không hợp lệ').max(100000, 'Số trang không hợp lệ').default(1),
   pageSize: z.coerce.number('Số đơn mỗi trang không hợp lệ').int('Số đơn mỗi trang không hợp lệ').min(1, 'Số đơn mỗi trang không hợp lệ').max(50, 'Mỗi trang tối đa 50 đơn').default(10),
   search: z.string('Từ khóa không hợp lệ').trim().max(200, 'Từ khóa quá dài').default(''),
-  status: z.enum(['pending', 'confirmed'], 'Trạng thái không hợp lệ').optional(),
+  status: z.enum(['pending', 'confirmed', 'expired', 'cancelled'], 'Trạng thái không hợp lệ').optional(),
 });
 
 // Mã đặt vé khi soát vé: "CB" + 8 ký tự, gõ chữ thường cũng được

@@ -1,6 +1,6 @@
 import axiosClient from './axiosClient';
 import type { ApiResponse } from '../types/api';
-import type { AdminBookingPage, AdminBookingQuery, Booking, CheckInResult, SeatHold, SeatMapItem } from '../types/booking';
+import type { AdminBookingPage, AdminBookingQuery, Booking, CheckInResult, PaymentResult, SeatHold, SeatMapItem } from '../types/booking';
 
 // Đồng hồ máy khách có thể nhanh hoặc chậm hơn server, nên tính lại hạn giữ ghế theo đồng hồ máy khách
 // từ thời gian còn lại mà server trả về. Nếu không, máy nhanh 1 phút sẽ chỉ thấy đếm từ 4:00.
@@ -39,9 +39,37 @@ export async function getBookingById(id: number): Promise<Booking> {
   return res.data.data;
 }
 
-// Khách hàng: thanh toán các ghế đang giữ ở 1 suất chiếu kèm bắp nước, tạo đơn và trả về đơn vừa tạo
-export async function createBooking(showtimeId: number, foods: { foodId: number; quantity: number }[]): Promise<Booking> {
-  const res = await axiosClient.post<ApiResponse<Booking>>('/bookings', { showtimeId, foods });
+// Khách hàng: tạo đơn từ các ghế đang giữ kèm bắp nước.
+// paymentUrl: trang VNPay để khách trả tiền, null khi web đang dùng thanh toán mô phỏng (đơn được xác nhận ngay)
+export async function createBooking(
+  showtimeId: number,
+  foods: { foodId: number; quantity: number }[],
+): Promise<{ booking: Booking; paymentUrl: string | null }> {
+  const res = await axiosClient.post<ApiResponse<{ booking: Booking; paymentUrl: string | null }>>('/bookings', { showtimeId, foods });
+  return res.data.data;
+}
+
+// Web đang thanh toán qua VNPay hay mô phỏng
+export async function getPaymentConfig(): Promise<{ vnpay: boolean }> {
+  const res = await axiosClient.get<ApiResponse<{ vnpay: boolean }>>('/payments/config');
+  return res.data.data;
+}
+
+// Khách hàng: thanh toán lại đơn đang chờ, trả về địa chỉ trang VNPay
+export async function payBooking(id: number): Promise<string> {
+  const res = await axiosClient.post<ApiResponse<{ paymentUrl: string }>>(`/bookings/${id}/pay`);
+  return res.data.data.paymentUrl;
+}
+
+// Khách hàng: hủy đơn chưa thanh toán, nhả ghế
+export async function cancelBooking(id: number): Promise<Booking> {
+  const res = await axiosClient.post<ApiResponse<Booking>>(`/bookings/${id}/cancel`);
+  return res.data.data;
+}
+
+// Gửi nguyên các tham số VNPay gắn trên địa chỉ trang để backend kiểm tra chữ ký
+export async function getPaymentResult(search: string): Promise<PaymentResult> {
+  const res = await axiosClient.get<ApiResponse<PaymentResult>>(`/payments/vnpay/return${search}`);
   return res.data.data;
 }
 

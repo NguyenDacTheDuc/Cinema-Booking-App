@@ -12,6 +12,7 @@ router.get('/showtimes/:showtimeId/seats', optionalAuthenticate, bookingControll
 router.post('/showtimes/:showtimeId/seats/lock', authenticate, validate(lockSeatsSchema), bookingController.lockSeats);
 router.post('/bookings', authenticate, validate(createBookingSchema), bookingController.createBooking);
 router.get('/bookings/me', authenticate, bookingController.getMyBookings);
+router.post('/bookings/:id/cancel', authenticate, bookingController.cancelBooking);
 router.get('/bookings/:id', authenticate, bookingController.getBookingById);
 router.get('/bookings', authenticate, requireAdmin, bookingController.getAllBookings);
 

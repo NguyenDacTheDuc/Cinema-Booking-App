@@ -286,7 +286,10 @@ export async function updateShowtime(id: number, input: UpdateShowtimeInput) {
   }
 
   // Đã có người đặt vé thì không cho sửa gì nữa
-  const bookingCount = await prisma.booking.count({ where: { showtimeId: id } });
+  // (đơn đã hủy hoặc hết hạn thanh toán thì không tính)
+  const bookingCount = await prisma.booking.count({
+    where: { showtimeId: id, OR: [{ status: 'confirmed' }, { status: 'pending', expiresAt: { gt: new Date() } }] },
+  });
   if (bookingCount > 0) {
     throw new AppError('Suất chiếu đã có người đặt vé, không thể sửa', 409);
   }

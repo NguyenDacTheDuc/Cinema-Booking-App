@@ -1,4 +1,30 @@
-export type BookingStatus = 'pending' | 'confirmed';
+// Chờ thanh toán, đã thanh toán, hết hạn thanh toán, khách tự hủy
+export type BookingStatus = 'pending' | 'confirmed' | 'expired' | 'cancelled';
+
+// refund_required: VNPay đã thu tiền nhưng không giao được vé, phải hoàn lại
+export type PaymentStatus = 'pending' | 'success' | 'failed' | 'refund_required';
+
+// Một lần thanh toán qua VNPay
+export interface Payment {
+  id: number;
+  txnRef: string;
+  amount: string;
+  status: PaymentStatus;
+  responseCode: string | null; // mã kết quả của VNPay, 00 là thành công
+  transactionNo: string | null; // mã giao dịch bên VNPay
+  bankCode: string | null;
+  confirmedBy: 'ipn' | 'return' | null; // nhận kết quả từ máy chủ VNPay hay từ trình duyệt của khách
+  createdAt: string;
+  completedAt: string | null;
+}
+
+// Kết quả thanh toán khi VNPay đưa khách quay về web (GET /payments/vnpay/return)
+export interface PaymentResult {
+  bookingId: number;
+  status: PaymentStatus;
+  responseCode: string | null;
+  booking: { bookingCode: string; status: BookingStatus };
+}
 
 // Một vé (ghế) trong đơn đặt vé
 export interface BookingTicket {
@@ -24,6 +50,8 @@ export interface Booking {
   checkedInAt: string | null; // lúc soát vé cho vào rạp, dạng ISO, null là chưa vào
   totalAmount: string; // tiền vé + bắp nước, Decimal nên là chuỗi, ví dụ "190000"
   status: BookingStatus;
+  payMsLeft: number | null; // đơn chờ thanh toán: thời gian còn lại để trả tiền, do server tính
+  payments: Payment[];
   showtime: {
     id: number;
     showDate: string; // "YYYY-MM-DD"

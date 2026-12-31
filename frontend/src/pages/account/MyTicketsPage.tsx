@@ -1,29 +1,32 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { getErrorMessage } from '../../api/axiosClient'
-import { getMyBookings } from '../../api/bookingApi'
+import { cancelBooking, getMyBookings, payBooking } from '../../api/bookingApi'
 import { getMyRatings, rateMovie } from '../../api/movieApi'
 import NoticeModal from '../../components/common/NoticeModal'
 import Pagination from '../../components/common/Pagination'
 import RatingStars from '../../components/movie/RatingStars'
 import { useFetch } from '../../hooks/useFetch'
 import { usePagination } from '../../hooks/usePagination'
-import type { Booking, BookingStatus } from '../../types/booking'
+import type { Booking } from '../../types/booking'
+import { getBookingBadge, needsRefund } from '../../utils/bookingStatus'
 import { formatDate, formatMoney } from '../../utils/format'
 
-type Tab = 'upcoming' | 'watched'
+type Tab = 'upcoming' | 'watched' | 'closed'
 
 const tabs: { value: Tab; label: string }[] = [
   { value: 'upcoming', label: 'Sắp chiếu' },
   { value: 'watched', label: 'Đã xem' },
+  { value: 'closed', label: 'Đã hủy, hết hạn' },
 ]
 
 // Số vé mỗi trang của từng tab
-const PAGE_SIZES: Record<Tab, number> = { upcoming: 5, watched: 10 }
+const PAGE_SIZES: Record<Tab, number> = { upcoming: 5, watched: 10, closed: 10 }
 
-const statusStyles: Record<BookingStatus, { label: string; className: string }> = {
-  confirmed: { label: 'Đã xác nhận', className: 'bg-green-100 text-green-700' },
-  pending: { label: 'Chờ thanh toán', className: 'bg-amber-100 text-amber-700' },
+const EMPTY_MESSAGES: Record<Tab, string> = {
+  upcoming: 'Bạn chưa có vé nào sắp chiếu.',
+  watched: 'Bạn chưa xem phim nào.',
+  closed: 'Bạn không có đơn nào bị hủy hoặc hết hạn.',
 }
 
 // Thời điểm suất chiếu kết thúc (giờ Việt Nam), dùng để chia "Sắp chiếu" / "Đã xem"
@@ -37,19 +40,89 @@ function getStartTime(booking: Booking) {
   return new Date(`${showDate}T${startTime}:00+07:00`).getTime()
 }
 
+// Đơn chờ thanh toán: thời gian còn lại và 2 nút thanh toán tiếp, hủy đơn
+function PendingActions({ booking, onChanged, onError }: { booking: Booking; onChanged: () => void; onError: (message: string) => void }) {
+  // Đếm từ số mili giây server trả về, không phụ thuộc đồng hồ máy khách
+  const [secondsLeft, setSecondsLeft] = useState(() => Math.ceil((booking.payMsLeft ?? 0) / 1000))
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    const deadline = Date.now() + (booking.payMsLeft ?? 0)
+    const timer = window.setInterval(() => setSecondsLeft(Math.max(Math.ceil((deadline - Date.now()) / 1000), 0)), 1000)
+    return () => window.clearInterval(timer)
+  }, [booking.payMsLeft])
+
+  async function handlePay() {
+    setBusy(true)
+    try {
+      window.location.assign(await payBooking(booking.id))
+    } catch (err) {
+      setBusy(false)
+      onError(getErrorMessage(err))
+      onChanged()
+    }
+  }
+
+  async function handleCancel() {
+    if (!window.confirm('Hủy đơn này và nhả các ghế đã chọn?')) return
+    setBusy(true)
+    try {
+      await cancelBooking(booking.id)
+    } catch (err) {
+      onError(getErrorMessage(err))
+    }
+    setBusy(false)
+    onChanged()
+  }
+
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-3">
+      <p className="text-sm text-navy/70">
+        {secondsLeft > 0 ? (
+          <>
+            Còn{' '}
+            <span className="font-mono text-base font-bold tabular-nums text-red-600">
+              {String(Math.floor(secondsLeft / 60)).padStart(2, '0')}:{String(secondsLeft % 60).padStart(2, '0')}
+            </span>{' '}
+            để thanh toán
+          </>
+        ) : (
+          'Đã hết thời gian thanh toán, đang chờ kết quả cuối từ VNPay'
+        )}
+      </p>
+      <button
+        type="button"
+        onClick={handlePay}
+        disabled={busy || secondsLeft === 0}
+        className="whitespace-nowrap rounded bg-title px-4 py-1.5 font-semibold text-white transition hover:bg-navy disabled:opacity-50"
+      >
+        Thanh toán tiếp
+      </button>
+      <button
+        type="button"
+        onClick={handleCancel}
+        disabled={busy}
+        className="whitespace-nowrap rounded border border-gray-300 px-4 py-1.5 font-semibold transition hover:bg-gray-100 disabled:opacity-50"
+      >
+        Hủy đơn
+      </button>
+    </div>
+  )
+}
+
 interface TicketCardProps {
   booking: Booking
   watched: boolean
   stars: number // số sao mình đã chấm cho phim này, 0 là chưa chấm
   rating: boolean // đang gửi đánh giá
   onRate: (movieId: number, stars: number) => void
+  onChanged: () => void // đơn vừa đổi trạng thái, tải lại danh sách
+  onError: (message: string) => void
 }
 
-function TicketCard({ booking, watched, stars, rating, onRate }: TicketCardProps) {
+function TicketCard({ booking, watched, stars, rating, onRate, onChanged, onError }: TicketCardProps) {
   const { showtime } = booking
-  const status = booking.checkedInAt
-    ? { label: 'Đã vào rạp', className: 'bg-gray-200 text-navy/70' }
-    : statusStyles[booking.status]
+  const status = getBookingBadge(booking)
   const seats = booking.tickets.map((ticket) => `${ticket.seat.rowLabel}${ticket.seat.columnNumber}`).join(', ')
 
   return (
@@ -123,14 +196,26 @@ function TicketCard({ booking, watched, stars, rating, onRate }: TicketCardProps
           </div>
         )}
 
+        {booking.status === 'pending' && <PendingActions booking={booking} onChanged={onChanged} onError={onError} />}
+        {needsRefund(booking) && (
+          <p className="mt-3 rounded bg-red-50 px-3 py-2 text-sm text-red-700">
+            {booking.status === 'confirmed'
+              ? 'Đơn này đã được thanh toán nhiều hơn 1 lần. Khoản thừa sẽ được hoàn lại.'
+              : 'VNPay đã nhận tiền nhưng ghế đã hết hạn giữ và thuộc về khách khác. Số tiền sẽ được hoàn lại.'}{' '}
+            Vui lòng liên hệ rạp kèm mã đặt vé nếu cần hỗ trợ.
+          </p>
+        )}
+
         <div className="mt-auto flex flex-wrap items-end justify-between gap-3 pt-3">
           <p className="text-sm text-navy/60">{showtime.room.cinema.address}</p>
-          <Link
-            to={`/tickets/${booking.id}`}
-            className="whitespace-nowrap rounded border border-title px-4 py-1.5 font-semibold text-title transition hover:bg-title hover:text-white"
-          >
-            Xem vé điện tử
-          </Link>
+          {booking.status === 'confirmed' && (
+            <Link
+              to={`/tickets/${booking.id}`}
+              className="whitespace-nowrap rounded border border-title px-4 py-1.5 font-semibold text-title transition hover:bg-title hover:text-white"
+            >
+              Xem vé điện tử
+            </Link>
+          )}
         </div>
       </div>
     </article>
@@ -138,24 +223,28 @@ function TicketCard({ booking, watched, stars, rating, onRate }: TicketCardProps
 }
 
 function MyTicketsPage() {
-  const { data: bookings, loading, error } = useFetch(() => getMyBookings(), [])
+  const [reloadKey, setReloadKey] = useState(0)
+  const { data: bookings, loading, error } = useFetch(() => getMyBookings(), [reloadKey])
   const { data: myRatings } = useFetch(() => getMyRatings(), [])
   // Đánh giá vừa chấm, hiện ngay mà không phải tải lại: id phim -> số sao
   const [changedStars, setChangedStars] = useState<Record<number, number>>({})
   const [ratingMovieId, setRatingMovieId] = useState<number | null>(null)
-  const [ratingError, setRatingError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<{ title: string; message: string } | null>(null)
   const [tab, setTab] = useState<Tab>('upcoming')
   // Mốc thời gian lúc mở trang, dùng để chia nhóm
   const [now] = useState(() => Date.now())
 
-  // Chia 2 nhóm: suất chưa kết thúc (gần nhất lên đầu) và suất đã chiếu xong (mới nhất lên đầu)
-  const upcoming = (bookings ?? [])
+  // Suất chưa kết thúc (gần nhất lên đầu), suất đã chiếu xong (mới nhất lên đầu),
+  // và các đơn không thành vé (backend đã sắp đơn mới nhất lên đầu)
+  const closed = (bookings ?? []).filter((booking) => booking.status === 'expired' || booking.status === 'cancelled')
+  const active = (bookings ?? []).filter((booking) => !closed.includes(booking))
+  const upcoming = active
     .filter((booking) => getEndTime(booking) > now)
     .sort((a, b) => getStartTime(a) - getStartTime(b))
-  const watched = (bookings ?? [])
+  const watched = active
     .filter((booking) => getEndTime(booking) <= now)
     .sort((a, b) => getStartTime(b) - getStartTime(a))
-  const groups: Record<Tab, Booking[]> = { upcoming, watched }
+  const groups: Record<Tab, Booking[]> = { upcoming, watched, closed }
   const rows = groups[tab]
   const { pageRows, pagination } = usePagination(rows, PAGE_SIZES[tab], tab)
 
@@ -170,13 +259,12 @@ function MyTicketsPage() {
   }
 
   async function handleRate(movieId: number, stars: number) {
-    setRatingError(null)
     setRatingMovieId(movieId)
     try {
       const saved = await rateMovie(movieId, stars)
       setChangedStars((prev) => ({ ...prev, [saved.movieId]: saved.stars }))
     } catch (err) {
-      setRatingError(getErrorMessage(err))
+      setNotice({ title: 'Không đánh giá được', message: getErrorMessage(err) })
     } finally {
       setRatingMovieId(null)
     }
@@ -206,13 +294,13 @@ function MyTicketsPage() {
       </div>
 
       <div className="mt-6 space-y-4">
-        {loading && <p className="text-lg text-navy/60">Đang tải...</p>}
+        {loading && !bookings && <p className="text-lg text-navy/60">Đang tải...</p>}
         {!loading && error && <p className="text-lg text-red-600">{error}</p>}
 
         {bookings && rows.length === 0 && (
           <div className="rounded-lg bg-white p-10 text-center shadow-sm">
             <p className="text-lg text-navy/60">
-              {tab === 'upcoming' ? 'Bạn chưa có vé nào sắp chiếu.' : 'Bạn chưa xem phim nào.'}
+              {EMPTY_MESSAGES[tab]}
             </p>
             {tab === 'upcoming' && (
               <Link
@@ -233,15 +321,15 @@ function MyTicketsPage() {
             stars={getStars(booking.showtime.movie.id)}
             rating={ratingMovieId === booking.showtime.movie.id}
             onRate={handleRate}
+            onChanged={() => setReloadKey((value) => value + 1)}
+            onError={(message) => setNotice({ title: 'Không thực hiện được', message })}
           />
         ))}
       </div>
 
       <Pagination {...pagination} onChange={handlePageChange} />
 
-      {ratingError && (
-        <NoticeModal title="Không đánh giá được" message={ratingError} onClose={() => setRatingError(null)} />
-      )}
+      {notice && <NoticeModal title={notice.title} message={notice.message} onClose={() => setNotice(null)} />}
     </div>
   )
 }

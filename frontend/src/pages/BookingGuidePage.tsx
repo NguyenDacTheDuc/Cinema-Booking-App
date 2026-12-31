@@ -114,17 +114,17 @@ const sections: LegalSection[] = [
             <>
               Bấm <span className="font-semibold text-navy">Thanh toán</span> ở thanh tóm tắt bên dưới sơ đồ ghế.
             </>,
-            'Kiểm tra lại ghế, tổng tiền và thông tin khách hàng, chọn phương thức thanh toán.',
+            'Kiểm tra lại ghế, tổng tiền và thông tin khách hàng, chọn thêm bắp nước nếu muốn.',
             <>
-              Đánh dấu đồng ý điều khoản, bấm <span className="font-semibold text-navy">Xác nhận thanh toán</span> để nhận
-              mã QR, quét mã bằng ứng dụng ngân hàng hoặc ví điện tử rồi bấm{' '}
-              <span className="font-semibold text-navy">Tôi đã thanh toán</span>.
+              Đánh dấu đồng ý điều khoản, bấm <span className="font-semibold text-navy">Thanh toán qua VNPay</span>{' '}
+              để chuyển sang trang VNPay. Bạn có 10 phút để hoàn tất.
             </>,
+            'Lỡ đóng trang VNPay hoặc thanh toán không thành công, vào Vé của tôi để thanh toán tiếp hoặc hủy đơn.',
           ]}
         />
         <NoteBox>
-          Website đang vận hành ở chế độ <span className="font-semibold">thanh toán mô phỏng</span>, không phát sinh giao
-          dịch tiền thật.
+          Website đang chạy trên <span className="font-semibold">môi trường thử nghiệm</span> của cổng thanh toán, không phát
+          sinh giao dịch tiền thật.
         </NoteBox>
       </>
     ),
