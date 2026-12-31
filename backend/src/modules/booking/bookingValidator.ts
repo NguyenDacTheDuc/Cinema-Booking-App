@@ -25,6 +25,8 @@ export const createBookingSchema = z.object({
     .max(100, 'Danh sách món quá dài')
     .refine((items) => new Set(items.map((item) => item.foodId)).size === items.length, 'Danh sách món bị trùng')
     .default([]),
+  // demo: khách chọn thanh toán mô phỏng, có vé ngay. Bỏ trống thì dùng VNPay nếu đã cấu hình
+  method: z.enum(['vnpay', 'demo'], 'Phương thức thanh toán không hợp lệ').optional(),
 });
 
 // Admin xem danh sách đơn: GET /bookings?page=1&pageSize=10&search=...&status=confirmed

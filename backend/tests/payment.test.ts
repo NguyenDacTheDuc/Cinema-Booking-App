@@ -37,7 +37,8 @@ before(async () => {
   );
   movieId = (await prisma.movie.create({ data: { title: 'Phim test', duration: 120, status: 'now_showing' } })).id;
   roomId = room.id;
-  seatIds = seats.map((seat) => seat.id) as [number, number, number];
+  // Tạo song song nên id có thể không theo thứ tự ghế, sắp lại cho khớp với getTickets
+  seatIds = seats.map((seat) => seat.id).sort((a, b) => a - b) as [number, number, number];
 });
 
 after(async () => {
@@ -267,4 +268,31 @@ test('12. Chữ ký khớp cách tính của code mẫu VNPay (sắp xếp tên,
   const params = { vnp_TxnRef: 'A1', vnp_OrderInfo: 'Thanh toan ve', vnp_ReturnUrl: 'http://localhost:5173/payment/result' };
   const text = 'vnp_OrderInfo=Thanh+toan+ve&vnp_ReturnUrl=http%3A%2F%2Flocalhost%3A5173%2Fpayment%2Fresult&vnp_TxnRef=A1';
   assert.equal(vnpay.signVnpayParams(params, SECRET), createHmac('sha512', SECRET).update(text).digest('hex'));
+});
+
+test('13. Có VNPay, khách chọn được 1 trong 2 cách: mô phỏng có vé ngay, VNPay phải chờ trả tiền', async () => {
+  const { createBooking } = require('../src/modules/booking/bookingController');
+  const { createBookingSchema } = require('../src/modules/booking/bookingValidator');
+  const order = async (method?: string) => {
+    const userId = await createUser();
+    const showtimeId = await createShowtime();
+    await booking.lockSeats(userId, showtimeId, { seatIds: seatIds.slice(0, 2) });
+    let body: any;
+    const res = { status: () => res, json: (value: unknown) => { body = value; return res; } };
+    await createBooking({ ...request, user: { userId }, body: createBookingSchema.parse({ showtimeId, method }) }, res);
+    return { paymentUrl: body.data.paymentUrl, saved: await getBooking(body.data.booking.id) };
+  };
+
+  const demo = await order('demo');
+  assert.equal(demo.paymentUrl, null);
+  assert.equal(demo.saved.status, 'confirmed');
+  assert.equal(demo.saved.payments.length, 0);
+  assert.ok(demo.saved.tickets.length === 2 && demo.saved.tickets.every((ticket) => ticket.status === 'booked'));
+
+  for (const method of ['vnpay', undefined]) {
+    const online = await order(method);
+    assert.match(online.paymentUrl, /vnp_SecureHash=/);
+    assert.equal(online.saved.status, 'pending');
+  }
+  assert.equal(createBookingSchema.safeParse({ showtimeId: 1, method: 'free' }).success, false);
 });

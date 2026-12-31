@@ -31,8 +31,8 @@ export async function lockSeats(req: Request, res: Response) {
 
 export async function createBooking(req: Request, res: Response) {
   const userId = req.user!.userId;
-  // Chưa cấu hình VNPay thì thanh toán mô phỏng: đơn được xác nhận ngay
-  const online = paymentService.isVnpayEnabled();
+  // Khách chọn mô phỏng, hoặc web chưa cấu hình VNPay: đơn được xác nhận ngay
+  const online = paymentService.isVnpayEnabled() && req.body.method !== 'demo';
   const booking = await bookingService.createBooking(userId, req.body, online ? 'pending' : 'confirmed');
   const paymentUrl = online ? await paymentService.createPaymentUrl(userId, booking.id, req) : null;
   sendSuccess(res, { booking, paymentUrl }, 201);
