@@ -330,7 +330,7 @@ test('10. Công cụ: không có kết quả thì nói rõ và gợi ý, tham s�
   const none = await runTool('search_showtimes', { movie: 'Lat mat', date: tomorrow, from_time: '23:00' });
   // Sai ngày thì ưu tiên suất cùng thể loại, cùng khung giờ, không phải suất sớm nhất
   const near = await runTool('search_showtimes', { genre: 'hanh dong', date: '2020-01-01', from_time: '19:00', to_time: '21:30' });
-  assert.match(near, /^KHÔNG có suất nào khớp.*\n- KHÁC ngày khách hỏi \| 20:00-22:00[^\n]*$/);
+  assert.match(near, /^Ngày khách hỏi ĐÃ QUA.*\n- KHÁC ngày khách hỏi \| 20:00-22:00[^\n]*$/);
   assert.match(none, /^KHÔNG có suất nào khớp/);
   assert.equal(none.split('\n').length, 3); // gợi ý 2 suất khác của đúng phim đó
   assert.match(await runTool('search_showtimes', { movie: 'Avatar' }), /^KHÔNG có suất nào khớp[\s\S]*Mai/);

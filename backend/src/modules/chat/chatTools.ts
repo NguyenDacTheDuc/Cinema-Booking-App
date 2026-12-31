@@ -3,6 +3,7 @@ import { ONLINE_SALES_CUTOFF_MINUTES } from '../../config/constants';
 import { AiTool, AiToolCall } from '../../utils/ai';
 import { formatDate } from '../../utils/dateTime';
 import { formatMoney } from '../../utils/formatMoney';
+import { getTodayDate } from '../../utils/getTodayDate';
 import { toSearchText } from '../../utils/searchText';
 import { getActiveCinemas } from '../cinema/cinemaService';
 import { getActiveFoods } from '../food/foodService';
@@ -213,8 +214,11 @@ async function searchShowtimes(args: Args): Promise<string> {
   });
   if (found.length === 0) {
     const started = active.some((showtime) => getStartAt(showtime) <= Date.now() && getScore(showtime) === fullScore);
+    const isPastDate = args.date !== undefined && args.date < formatDate(getTodayDate());
     lines.unshift(
-      started
+      isPastDate
+        ? 'Ngày khách hỏi ĐÃ QUA: không tra được suất cũ và không mua vé được nữa, hãy nói rõ điều này. Suất sắp tới để gợi ý:'
+        : started
         ? 'KHÔNG còn suất nào khớp: các suất đúng yêu cầu ĐÃ CHIẾU RỒI, hãy nói rõ điều này với khách. Suất gần giống để gợi ý:'
         : 'KHÔNG có suất nào khớp yêu cầu, hãy nói rõ điều này trước. Suất gần giống để gợi ý:',
     );
