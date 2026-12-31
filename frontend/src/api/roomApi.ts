@@ -32,13 +32,14 @@ export async function getSeatsByRoom(roomId: number): Promise<Seat[]> {
   return res.data.data;
 }
 
-// Admin: đổi loại ghế
+// Admin: đổi loại ghế, ghế đã xóa thì được khôi phục
 export async function changeSeatType(seatId: number, seatTypeId: number): Promise<Seat> {
   const res = await axiosClient.put<ApiResponse<Seat>>(`/seats/${seatId}`, { seatTypeId });
   return res.data.data;
 }
 
-// Admin: xóa 1 ghế. Backend từ chối nếu ghế đã có người đặt hoặc đang có người giữ
-export async function deleteSeat(seatId: number): Promise<void> {
-  await axiosClient.delete(`/seats/${seatId}`);
+// Admin: xóa 1 ghế (đánh dấu X). Backend từ chối nếu ghế đã có người đặt hoặc đang có người giữ
+export async function removeSeat(seatId: number): Promise<Seat> {
+  const res = await axiosClient.delete<ApiResponse<Seat>>(`/seats/${seatId}`);
+  return res.data.data;
 }

@@ -246,7 +246,7 @@ export async function createShowtime(input: CreateShowtimeInput) {
 
   await validateSchedule({ roomId: input.roomId, showDate, startMinutes, endMinutes, movie });
 
-  // Tạo suất chiếu và sinh sẵn vé (available) cho mọi ghế của phòng
+  // Tạo suất chiếu và sinh sẵn vé (available) cho mọi ghế của phòng (trừ ghế đã xóa)
   // trong cùng 1 transaction: lỗi giữa chừng thì không còn suất chiếu thiếu vé.
   const showtime = await prisma.$transaction(async (tx) => {
     const created = await tx.showtime.create({
@@ -260,7 +260,7 @@ export async function createShowtime(input: CreateShowtimeInput) {
     });
 
     const seats = await tx.seat.findMany({
-      where: { roomId: input.roomId },
+      where: { roomId: input.roomId, isRemoved: false },
       select: { id: true },
     });
     await tx.ticket.createMany({

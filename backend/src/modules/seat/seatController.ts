@@ -17,6 +17,6 @@ export async function updateSeat(req: Request, res: Response) {
 
 export async function deleteSeat(req: Request, res: Response) {
   const id = parseId(req.params.id);
-  await seatService.deleteSeat(id);
-  sendSuccess(res, { message: 'Xóa ghế thành công' });
+  const seat = await seatService.removeSeat(id);
+  sendSuccess(res, seat);
 }

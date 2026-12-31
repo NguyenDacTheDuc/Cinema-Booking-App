@@ -48,5 +48,6 @@ export interface Seat {
   seatTypeId: number;
   rowLabel: string; // A, B, C...
   columnNumber: number; // 1, 2, 3...
+  isRemoved: boolean; // đã xóa (X): khách không thấy ghế này
   seatType: SeatType;
 }

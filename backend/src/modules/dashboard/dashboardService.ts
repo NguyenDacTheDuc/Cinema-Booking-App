@@ -147,7 +147,7 @@ async function getTodayShowtimes(today: Date) {
           id: true,
           name: true,
           cinema: { select: { id: true, name: true } },
-          _count: { select: { seats: true } }, // tổng số ghế của phòng
+          _count: { select: { seats: { where: { isRemoved: false } } } }, // tổng số ghế của phòng
         },
       },
       _count: { select: { tickets: { where: { status: 'booked' } } } }, // số ghế đã bán

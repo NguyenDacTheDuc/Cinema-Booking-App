@@ -1,5 +1,6 @@
 import type { Genre } from '../../types/movie'
 import { AGE_RATINGS } from '../../utils/ageRating'
+import GenreSelect from './GenreSelect'
 
 interface MovieFilterBarProps {
   genres: Genre[]
@@ -15,19 +16,7 @@ const selectClass =
 function MovieFilterBar({ genres, genreId, ageRating, onChange }: MovieFilterBarProps) {
   return (
     <div className="flex flex-wrap items-center gap-3 pt-8">
-      <select
-        value={genreId}
-        onChange={(e) => onChange(e.target.value, ageRating)}
-        className={selectClass}
-        aria-label="Lọc theo thể loại"
-      >
-        <option value="">Tất cả thể loại</option>
-        {genres.map((genre) => (
-          <option key={genre.id} value={genre.id}>
-            {genre.name}
-          </option>
-        ))}
-      </select>
+      <GenreSelect genres={genres} value={genreId} onChange={(value) => onChange(value, ageRating)} />
       <select
         value={ageRating}
         onChange={(e) => onChange(genreId, e.target.value)}

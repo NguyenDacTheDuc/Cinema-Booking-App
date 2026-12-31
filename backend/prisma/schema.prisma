@@ -57,6 +57,7 @@ model Seat {
   roomId       Int
   rowLabel     String @db.VarChar(5) // A, B, C...
   columnNumber Int
+  isRemoved    Boolean @default(false) // admin đã xóa (X): khách không thấy, admin khôi phục được
 
   seatType SeatType @relation(fields: [seatTypeId], references: [id], onDelete: NoAction)
   room     Room     @relation(fields: [roomId], references: [id], onDelete: NoAction)

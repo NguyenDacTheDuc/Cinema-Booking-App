@@ -5,9 +5,9 @@ import { AppError } from '../../utils/appError';
 import { getTodayDate } from '../../utils/getTodayDate';
 import { CreateRoomInput, UpdateRoomInput } from './roomValidator';
 
-// Kèm số lượng ghế của phòng mỗi khi trả phòng về
+// Kèm số lượng ghế của phòng (không tính ghế đã xóa) mỗi khi trả phòng về
 const roomInclude = {
-  _count: { select: { seats: true } },
+  _count: { select: { seats: { where: { isRemoved: false } } } },
 } satisfies Prisma.RoomInclude;
 
 // Sinh danh sách ghế theo số hàng và số cột.

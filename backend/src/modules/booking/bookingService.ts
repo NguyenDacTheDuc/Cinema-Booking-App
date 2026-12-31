@@ -190,7 +190,7 @@ export async function getSeatMap(showtimeId: number, userId: number | null) {
   await releaseExpiredLocks(showtimeId);
 
   const tickets = await prisma.ticket.findMany({
-    where: { showtimeId },
+    where: { showtimeId, seat: { isRemoved: false } },
     select: { status: true, lockedByUserId: true, lockedUntil: true, seat: { select: seatSelect } },
     orderBy: ticketOrderBy,
   });
@@ -236,12 +236,12 @@ export async function lockSeats(userId: number, showtimeId: number, input: LockS
   }
 
   // Mỗi ghế của phòng đã có sẵn 1 vé khi tạo suất chiếu,
-  // thiếu vé nghĩa là có ghế không thuộc phòng chiếu của suất này
+  // thiếu vé nghĩa là có ghế không thuộc phòng chiếu của suất này hoặc admin vừa xóa
   const validTicketCount = await prisma.ticket.count({
-    where: { showtimeId, seatId: { in: seatIds } },
+    where: { showtimeId, seatId: { in: seatIds }, seat: { isRemoved: false } },
   });
   if (validTicketCount !== seatIds.length) {
-    throw new AppError('Có ghế không thuộc phòng chiếu của suất chiếu này', 400);
+    throw new AppError('Có ghế không còn trong phòng chiếu này, vui lòng tải lại trang', 400);
   }
 
   // Các ghế khách đang giữ ở suất này (nếu có) sẽ được nhả trước khi giữ ghế mới.
