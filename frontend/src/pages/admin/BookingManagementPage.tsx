@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getAdminBookings } from '../../api/bookingApi'
 import Modal from '../../components/admin/Modal'
-import Pagination from '../../components/admin/Pagination'
+import Pagination from '../../components/common/Pagination'
 import { useFetch } from '../../hooks/useFetch'
 import type { AdminBooking, BookingStatus } from '../../types/booking'
 import { formatDate } from '../../utils/format'

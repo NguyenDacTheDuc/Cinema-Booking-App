@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { getErrorMessage } from '../../api/axiosClient'
 import { getUsers, updateUserStatus } from '../../api/userApi'
-import Pagination from '../../components/admin/Pagination'
+import Pagination from '../../components/common/Pagination'
 import { useFetch } from '../../hooks/useFetch'
 import { usePagination } from '../../hooks/usePagination'
 import type { User } from '../../types/auth'

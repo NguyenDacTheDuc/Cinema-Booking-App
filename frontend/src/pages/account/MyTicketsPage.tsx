@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { getMyBookings } from '../../api/bookingApi'
+import Pagination from '../../components/common/Pagination'
 import { useFetch } from '../../hooks/useFetch'
+import { usePagination } from '../../hooks/usePagination'
 import type { Booking, BookingStatus } from '../../types/booking'
 import { formatDate, formatMoney } from '../../utils/format'
 
@@ -11,6 +13,9 @@ const tabs: { value: Tab; label: string }[] = [
   { value: 'upcoming', label: 'Sắp chiếu' },
   { value: 'watched', label: 'Đã xem' },
 ]
+
+// Số vé mỗi trang của từng tab
+const PAGE_SIZES: Record<Tab, number> = { upcoming: 5, watched: 10 }
 
 const statusStyles: Record<BookingStatus, { label: string; className: string }> = {
   confirmed: { label: 'Đã xác nhận', className: 'bg-green-100 text-green-700' },
@@ -119,6 +124,13 @@ function MyTicketsPage() {
     .sort((a, b) => getStartTime(b) - getStartTime(a))
   const groups: Record<Tab, Booking[]> = { upcoming, watched }
   const rows = groups[tab]
+  const { pageRows, pagination } = usePagination(rows, PAGE_SIZES[tab], tab)
+
+  // Ô vé khá cao nên chuyển trang thì cuộn về đầu danh sách
+  function handlePageChange(page: number) {
+    pagination.onChange(page)
+    window.scrollTo({ top: 0 })
+  }
 
   return (
     <div>
@@ -163,10 +175,12 @@ function MyTicketsPage() {
           </div>
         )}
 
-        {rows.map((booking) => (
+        {pageRows.map((booking) => (
           <TicketCard key={booking.id} booking={booking} watched={tab === 'watched'} />
         ))}
       </div>
+
+      <Pagination {...pagination} onChange={handlePageChange} />
     </div>
   )
 }
