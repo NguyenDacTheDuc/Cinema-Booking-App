@@ -4,7 +4,8 @@ import { UpdateUserStatusInput } from './userValidator';
 
 // Admin: danh sách tài khoản khách hàng.
 // Tài khoản admin được ẩn khỏi danh sách, và không bao giờ trả các trường nội bộ dưới đây.
-const HIDDEN_FIELDS = { passwordHash: true, googleId: true, tokenVersion: true } as const;
+// Bỏ cả ảnh đại diện vì bảng không hiện, mà ảnh của mọi khách cộng lại rất nặng.
+const HIDDEN_FIELDS = { avatar: true, passwordHash: true, googleId: true, tokenVersion: true } as const;
 
 export async function getAllUsers() {
   return prisma.user.findMany({

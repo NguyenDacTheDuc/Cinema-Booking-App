@@ -1,28 +1,22 @@
-import { useState } from 'react'
-import { Controller, useForm, useWatch } from 'react-hook-form'
+import { useRef, useState } from 'react'
+import type { ChangeEvent } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { updateMe } from '../../api/authApi'
 import { getErrorMessage } from '../../api/axiosClient'
-import BirthDateInput from '../../components/common/BirthDateInput'
 import UserAvatar from '../../components/common/UserAvatar'
 import { useAuth } from '../../hooks/useAuth'
 import type { User } from '../../types/auth'
-import { isValidBirthDate, toDisplayDate, toIsoDate } from '../../utils/birthDate'
+import { toAvatarImage } from '../../utils/avatarImage'
+import { toDisplayDate } from '../../utils/birthDate'
 
 // Khớp với validator đăng ký ở backend
 const profileSchema = z.object({
   fullName: z.string().trim().min(8, 'Vui lòng nhập tên đầy đủ'),
   phone: z.string().trim().regex(/^0\d{9}$/, 'Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0'),
-  dateOfBirth: z
-    .string()
-    .min(1, 'Vui lòng nhập ngày sinh')
-    .refine(isValidBirthDate, 'Ngày sinh không hợp lệ (dd/mm/yyyy)'),
   gender: z.enum(['', 'male', 'female', 'other']),
-  avatar: z
-    .string()
-    .trim()
-    .refine((value) => value === '' || /^https?:\/\/\S+$/.test(value), 'Link ảnh phải bắt đầu bằng http:// hoặc https://'),
+  avatar: z.string(), // ảnh đã thu nhỏ, rỗng là không dùng ảnh
 })
 
 type ProfileForm = z.infer<typeof profileSchema>
@@ -33,7 +27,6 @@ function toFormValues(user: User): ProfileForm {
   return {
     fullName: user.fullName,
     phone: user.phone,
-    dateOfBirth: toDisplayDate(user.dateOfBirth.slice(0, 10)),
     gender,
     avatar: user.avatar ?? '',
   }
@@ -41,6 +34,7 @@ function toFormValues(user: User): ProfileForm {
 
 const inputClass =
   'w-full rounded border border-gray-300 bg-white px-4 py-2.5 text-lg focus:border-sky focus:outline-none focus:ring-2 focus:ring-sky/40'
+const lockedInputClass = `${inputClass} cursor-not-allowed bg-gray-100 text-navy/60`
 const labelClass = 'mb-1 block font-semibold'
 
 // Form tách riêng để chỉ hiện khi đã có thông tin người dùng
@@ -54,7 +48,8 @@ function ProfileFormCard({ user }: { user: User }) {
     handleSubmit,
     control,
     reset,
-    formState: { errors, isSubmitting, isDirty },
+    setValue,
+    formState: { errors, isSubmitting, isDirty, dirtyFields },
   } = useForm<ProfileForm>({
     resolver: zodResolver(profileSchema),
     defaultValues: toFormValues(user),
@@ -64,6 +59,26 @@ function ProfileFormCard({ user }: { user: User }) {
   const previewAvatar = useWatch({ control, name: 'avatar' })
   const previewName = useWatch({ control, name: 'fullName' })
 
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const [avatarError, setAvatarError] = useState<string | null>(null)
+
+  async function handlePickAvatar(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = '' // để chọn lại đúng file vừa rồi vẫn nhận
+    if (!file) return
+    setAvatarError(null)
+    try {
+      setValue('avatar', await toAvatarImage(file), { shouldDirty: true })
+    } catch {
+      setAvatarError('Không đọc được ảnh này, vui lòng chọn ảnh JPG hoặc PNG')
+    }
+  }
+
+  function handleRemoveAvatar() {
+    setAvatarError(null)
+    setValue('avatar', '', { shouldDirty: true })
+  }
+
   async function onSubmit(data: ProfileForm) {
     setServerError(null)
     setSaved(false)
@@ -71,10 +86,10 @@ function ProfileFormCard({ user }: { user: User }) {
       const updated = await updateMe({
         fullName: data.fullName,
         phone: data.phone,
-        dateOfBirth: toIsoDate(data.dateOfBirth) ?? '',
         // Để trống thì không gửi, backend giữ nguyên
         ...(data.gender && { gender: data.gender }),
-        ...(data.avatar && { avatar: data.avatar }),
+        // Chỉ gửi ảnh khi có đổi, rỗng là xóa ảnh
+        ...(dirtyFields.avatar && { avatar: data.avatar }),
       })
       // Cập nhật luôn tên, ảnh trên header
       updateUser(updated)
@@ -91,25 +106,38 @@ function ProfileFormCard({ user }: { user: User }) {
       <div className="flex flex-col gap-5 border-b border-gray-200 pb-6 sm:flex-row sm:items-center">
         <UserAvatar
           fullName={previewName || user.fullName}
-          avatar={previewAvatar.trim() || null}
+          avatar={previewAvatar || null}
           className="size-24 text-4xl"
         />
         <div className="flex-1">
-          <label htmlFor="profile-avatar" className={labelClass}>
-            Ảnh đại diện
-          </label>
+          <p className={labelClass}>Ảnh đại diện</p>
           <input
-            id="profile-avatar"
-            type="url"
-            placeholder="Dán link ảnh, ví dụ https://..."
-            {...register('avatar')}
-            className={inputClass}
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handlePickAvatar}
+            className="hidden"
+            aria-label="Chọn ảnh đại diện"
           />
-          {errors.avatar ? (
-            <p className="mt-1 text-red-600">{errors.avatar.message}</p>
-          ) : (
-            <p className="mt-1 text-sm text-navy/60">Để trống thì hiện chữ cái đầu của tên.</p>
-          )}
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="rounded border border-title px-5 py-2 text-lg text-title transition hover:bg-title hover:text-white"
+            >
+              Tải ảnh lên
+            </button>
+            {previewAvatar && (
+              <button
+                type="button"
+                onClick={handleRemoveAvatar}
+                className="rounded border border-gray-300 px-5 py-2 text-lg hover:bg-gray-100"
+              >
+                Xóa ảnh
+              </button>
+            )}
+          </div>
+          {avatarError && <p className="mt-1 text-red-600">{avatarError}</p>}
         </div>
       </div>
 
@@ -127,13 +155,7 @@ function ProfileFormCard({ user }: { user: User }) {
             Email
           </label>
           {/* Email dùng để đăng nhập nên không cho đổi */}
-          <input
-            id="profile-email"
-            type="email"
-            value={user.email}
-            disabled
-            className={`${inputClass} cursor-not-allowed bg-gray-100 text-navy/60`}
-          />
+          <input id="profile-email" type="email" value={user.email} disabled className={lockedInputClass} />
         </div>
 
         <div>
@@ -157,15 +179,17 @@ function ProfileFormCard({ user }: { user: User }) {
         </div>
 
         <div>
-          <span className={labelClass}>Ngày sinh</span>
-          <Controller
-            name="dateOfBirth"
-            control={control}
-            render={({ field }) => (
-              <BirthDateInput value={field.value} onChange={field.onChange} onBlur={field.onBlur} inputRef={field.ref} />
-            )}
+          <label htmlFor="profile-birth-date" className={labelClass}>
+            Ngày sinh
+          </label>
+          {/* Ngày sinh chỉ chọn một lần lúc đăng ký, backend cũng không nhận khi sửa hồ sơ */}
+          <input
+            id="profile-birth-date"
+            type="text"
+            value={toDisplayDate(user.dateOfBirth.slice(0, 10))}
+            disabled
+            className={lockedInputClass}
           />
-          {errors.dateOfBirth && <p className="mt-1 text-red-600">{errors.dateOfBirth.message}</p>}
         </div>
       </div>
 

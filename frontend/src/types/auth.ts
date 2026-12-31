@@ -84,9 +84,8 @@ export type Gender = 'male' | 'female' | 'other';
 export interface UpdateProfileInput {
   fullName: string;
   phone: string;
-  dateOfBirth: string; // dạng "YYYY-MM-DD"
   gender?: Gender;
-  avatar?: string; // link ảnh
+  avatar?: string; // ảnh dạng "data:image/jpeg;base64,...", rỗng là xóa ảnh
 }
 
 // Đổi mật khẩu: phải nhập đúng mật khẩu hiện tại

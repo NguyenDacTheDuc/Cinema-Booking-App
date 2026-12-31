@@ -213,7 +213,7 @@ model PasswordReset {
 
 model User {
   id           Int        @id @default(autoincrement())
-  avatar       String?    @db.VarChar(500) // nullable - chỉ thêm sau khi chỉnh sửa profile
+  avatar       String?    @db.Text // ảnh đã thu nhỏ dạng "data:image/jpeg;base64,...", null: chưa có ảnh
   gender       String?    @db.VarChar(10)
   dateOfBirth  DateTime   @db.Date
   fullName     String     @db.VarChar(100)

@@ -1,4 +1,4 @@
-// Các hàm xử lý ngày sinh dùng chung cho trang Đăng ký và Hồ sơ cá nhân
+// Các hàm xử lý ngày sinh dùng chung cho đăng ký (tay và Google) và Hồ sơ cá nhân
 
 // Lấy ngày hôm nay (hoặc lùi lại vài năm) dạng "YYYY-MM-DD"
 function getDateString(yearsAgo = 0) {

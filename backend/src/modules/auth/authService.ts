@@ -131,11 +131,9 @@ export async function updateProfile(userId: number, input: UpdateProfileInput) {
   // (bắt buộc vì tsconfig bật exactOptionalPropertyTypes)
   const data: Prisma.UserUpdateInput = {};
   if (input.fullName !== undefined) data.fullName = input.fullName;
-  if (input.avatar !== undefined) data.avatar = input.avatar;
+  if (input.avatar !== undefined) data.avatar = input.avatar || null;
   if (input.phone !== undefined) data.phone = input.phone;
   if (input.gender !== undefined) data.gender = input.gender;
-  // Validator trả ngày sinh dạng chuỗi "YYYY-MM-DD", đổi sang Date trước khi lưu
-  if (input.dateOfBirth !== undefined) data.dateOfBirth = toDateOnly(input.dateOfBirth);
 
   const user = await prisma.user.update({ where: { id: userId }, data });
   return toSafeUser(user);

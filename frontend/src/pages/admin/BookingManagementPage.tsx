@@ -13,7 +13,7 @@ function formatMoney(value: number | string | null) {
   return `${Number(value ?? 0).toLocaleString('vi-VN')} ₫`
 }
 
-// "2026-10-10T05:30:00.000Z" -> "10-10-2026 12:30" (giờ Việt Nam)
+// "2026-10-10T05:30:00.000Z" -> "10/10/2026 12:30" (giờ Việt Nam)
 function formatDateTime(value: string) {
   const date = new Date(new Date(value).getTime() + 7 * 60 * 60 * 1000)
   const hh = String(date.getUTCHours()).padStart(2, '0')
