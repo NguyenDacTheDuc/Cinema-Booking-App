@@ -265,6 +265,8 @@ test('5. Link bịa bị bỏ, link thật giữ nguyên, suất sắp chiếu k
     '[Mai](/movie/mai), [Xem chi tiết](/movie/lat-mat-9-duong-ve), Phim khác, [Vé của tôi](/account/tickets)',
   );
 
+  assert.equal(await reply('Vào **Vé của tôi** (/account/tickets) hoặc (/admin)'), 'Vào [Vé của tôi](/account/tickets) hoặc (/admin)');
+
   const soon = new Date(Date.now() + 7 * HOUR + 10 * 60 * 1000); // chiếu sau 10 phút nữa
   const { id: _id, ...copy } = await prisma.showtime.findUniqueOrThrow({ where: { id: evening } });
   const showtime = await prisma.showtime.create({
@@ -326,6 +328,9 @@ test('9. Cả website hết 100 câu trong ngày thì trả lời dự phòng, A
 
 test('10. Công cụ: không có kết quả thì nói rõ và gợi ý, tham số sai không làm hỏng câu trả lời', async () => {
   const none = await runTool('search_showtimes', { movie: 'Lat mat', date: tomorrow, from_time: '23:00' });
+  // Sai ngày thì ưu tiên suất cùng thể loại, cùng khung giờ, không phải suất sớm nhất
+  const near = await runTool('search_showtimes', { genre: 'hanh dong', date: '2020-01-01', from_time: '19:00', to_time: '21:30' });
+  assert.match(near, /^KHÔNG có suất nào khớp.*\n- 20:00-22:00[^\n]*$/);
   assert.match(none, /^KHÔNG có suất nào khớp/);
   assert.equal(none.split('\n').length, 3); // gợi ý 2 suất khác của đúng phim đó
   assert.match(await runTool('search_showtimes', { movie: 'Avatar' }), /^KHÔNG có suất nào khớp[\s\S]*Mai/);

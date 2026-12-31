@@ -258,7 +258,7 @@ function TicketCard({ booking, watched, stars, rating, onRate, onCancelled, onCh
 
         {booking.status === 'pending' && <PendingActions booking={booking} onChanged={onChanged} onError={onError} />}
         {booking.status === 'expired' && !refundMessage && !refundedAt && (
-          <p className="mt-3 text-sm text-navy/60">Đơn tự hủy vì chưa được thanh toán trong 10 phút. Bạn không bị trừ tiền.</p>
+          <p className="mt-3 text-sm text-navy/60">Đơn đã tự hủy vì chưa được thanh toán trong 10 phút.</p>
         )}
         {!watched && (
           <CancelTicket booking={booking} onCancelled={onCancelled} onChanged={onChanged} onError={onError} />

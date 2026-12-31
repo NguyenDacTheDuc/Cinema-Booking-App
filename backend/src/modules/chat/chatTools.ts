@@ -166,24 +166,29 @@ async function searchShowtimes(args: Args): Promise<string> {
   const cinemaById = new Map(cinemas.map((cinema) => [cinema.id, cinema]));
   const getStartAt = ({ showDate, startTime }: Showtime) => new Date(`${showDate}T${startTime}:00+07:00`).getTime();
 
-  // Chỉ các suất chưa chiếu, ở rạp đang hoạt động
-  const upcoming = allShowtimes.filter((showtime) => cinemaById.has(showtime.room.cinema.id) && getStartAt(showtime) > Date.now());
-  const isMovie = (showtime: Showtime) => isMatch(showtime.movie.title, args.movie);
-  const sameDay = upcoming.filter((showtime) => !args.date || showtime.showDate === args.date);
-  const found = sameDay.filter((showtime) => {
-    const cinema = cinemaById.get(showtime.room.cinema.id)!;
-    return (
-      isMovie(showtime) &&
-      (!args.genre || getGenreNames(movieById.get(showtime.movie.id)).some((genre) => isMatch(genre, args.genre))) &&
-      isMatch(`${cinema.name} ${cinema.address}`, args.cinema) &&
-      (!args.from_time || showtime.startTime >= args.from_time.padStart(5, '0')) &&
-      (!args.to_time || showtime.startTime <= args.to_time.padStart(5, '0'))
-    );
-  });
+  // Số điều kiện khách hỏi mà suất chiếu đáp ứng. Đúng phim quan trọng hơn các điều kiện còn lại
+  const conditions: [weight: number, isMet: (showtime: Showtime) => boolean][] = [
+    [5, ({ movie }) => isMatch(movie.title, args.movie)],
+    [1, ({ movie }) => !args.genre || getGenreNames(movieById.get(movie.id)).some((genre) => isMatch(genre, args.genre))],
+    [1, ({ room }) => isMatch(`${room.cinema.name} ${cinemaById.get(room.cinema.id)?.address}`, args.cinema)],
+    [1, ({ showDate }) => !args.date || showDate === args.date],
+    [
+      1,
+      ({ startTime }) =>
+        (!args.from_time || startTime >= args.from_time.padStart(5, '0')) && (!args.to_time || startTime <= args.to_time.padStart(5, '0')),
+    ],
+  ];
+  const getScore = (showtime: Showtime) => conditions.reduce((sum, [weight, isMet]) => sum + (isMet(showtime) ? weight : 0), 0);
+  const fullScore = conditions.reduce((sum, [weight]) => sum + weight, 0);
 
-  // Không có suất khớp thì đưa các suất gần với câu hỏi nhất, để AI gợi ý thay vì chỉ nói không có
-  const others = [args.movie ? upcoming.filter(isMovie) : [], sameDay, upcoming].find((list) => list.length > 0) ?? [];
-  const list = found.length > 0 ? found : others;
+  // Chỉ các suất ở rạp đang hoạt động
+  const active = allShowtimes.filter((showtime) => cinemaById.has(showtime.room.cinema.id));
+  const upcoming = active.filter((showtime) => getStartAt(showtime) > Date.now());
+  const found = upcoming.filter((showtime) => getScore(showtime) === fullScore);
+
+  // Không có suất khớp thì đưa các suất đáp ứng nhiều điều kiện nhất, để AI gợi ý thay vì chỉ nói không có
+  const bestScore = Math.max(...upcoming.map(getScore));
+  const list = found.length > 0 ? found : upcoming.filter((showtime) => getScore(showtime) === bestScore);
   if (list.length === 0) return 'Rạp chưa có suất chiếu nào sắp tới';
 
   const shown = list.slice(0, MAX_SHOWTIMES);
@@ -202,7 +207,12 @@ async function searchShowtimes(args: Args): Promise<string> {
       .filter(Boolean)
       .join(' | ')}`;
   });
-  if (found.length === 0) lines.unshift('KHÔNG có suất nào khớp yêu cầu. Các suất khác để gợi ý:');
+  if (found.length === 0) {
+    const started = active.some((showtime) => getStartAt(showtime) <= Date.now() && getScore(showtime) === fullScore);
+    lines.unshift(
+      `${started ? 'Các suất khớp yêu cầu ĐÃ CHIẾU RỒI' : 'KHÔNG có suất nào khớp yêu cầu'}. Các suất gần giống để gợi ý (có thể khác ngày, giờ, rạp hoặc phim):`,
+    );
+  }
   if (list.length > MAX_SHOWTIMES) lines.push(`Còn ${list.length - MAX_SHOWTIMES} suất khác chưa liệt kê`);
   return lines.join('\n');
 }

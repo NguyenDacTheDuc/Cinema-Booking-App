@@ -80,9 +80,14 @@ async function askAssistant({ message, history }: ChatInput): Promise<string> {
 // Link đặt vé được ghi lại giờ chiếu lấy từ database, nên chữ trên link luôn đúng với suất sẽ mở ra.
 async function checkLinks(text: string): Promise<string> {
   // AI viết đường dẫn trần thì đổi thành [chữ](đường dẫn), link đã đúng dạng thì giữ nguyên
-  const reply = text.replace(/\[[^\]\n]*\]\([^)\n]*\)|(?<![\w/.])\/(?:booking|movie)\/[\w-]+/g, (match) =>
-    match.startsWith('[') ? match : `[Xem chi tiết](${match})`,
-  );
+  const reply = text
+    .replace(/\[[^\]\n]*\]\([^)\n]*\)|(?<![\w/.])\/(?:booking|movie)\/[\w-]+/g, (match) =>
+      match.startsWith('[') ? match : `[Xem chi tiết](${match})`,
+    )
+    // "**Vé của tôi** (/account/tickets)" -> "[Vé của tôi](/account/tickets)"
+    .replace(/(?<!\])(?:\*\*[^*\n]+\*\* ?)?\((\/[\w/-]+)\)/g, (match, path: string) =>
+      SITE_PAGES.has(path) ? `[${SITE_PAGES.get(path)}](${path})` : match,
+    );
 
   const showtimeIds = [...reply.matchAll(/\]\(\/booking\/(\d{1,9})\)/g)].map((match) => Number(match[1]));
   const showtimes = await prisma.showtime.findMany({
