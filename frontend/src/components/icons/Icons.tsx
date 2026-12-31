@@ -103,6 +103,15 @@ export function GoogleIcon({ className = 'size-6' }: { className?: string }) {
   )
 }
 
+export function ChatIcon({ className = 'size-6' }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 4.5h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-8.5L7 21.5v-4H4a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1Z" />
+      <path d="M8 11h.01M12 11h.01M16 11h.01" strokeWidth={2.5} />
+    </svg>
+  )
+}
+
 export function SunIcon({ className = 'size-6' }: IconProps) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">

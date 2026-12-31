@@ -305,6 +305,18 @@ model PasswordReset {
   @@index([createdAt])
 }
 
+// Số câu mỗi khách đã hỏi trợ lý AI trong 1 ngày. Không lưu nội dung trò chuyện
+model ChatUsage {
+  userId Int
+  day    DateTime @db.Date // ngày theo giờ Việt Nam
+  count  Int      @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day])
+  @@index([day])
+}
+
 model User {
   id           Int          @id @default(autoincrement())
   avatar       String?      @db.Text // ảnh đã thu nhỏ dạng "data:image/jpeg;base64,...", null: chưa có ảnh
@@ -323,4 +335,5 @@ model User {
   lockedTickets  Ticket[]        @relation("SeatLockedBy")
   passwordResets PasswordReset[]
   ratings        Rating[]
+  chatUsages     ChatUsage[]
 }

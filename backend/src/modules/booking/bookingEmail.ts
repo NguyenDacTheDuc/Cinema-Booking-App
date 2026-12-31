@@ -2,6 +2,7 @@ import QRCode from 'qrcode';
 import prisma from '../../config/prisma';
 import { CANCEL_BEFORE_HOURS, getCorsOrigins } from '../../config/constants';
 import { sendEmail } from '../../utils/email';
+import { formatMoney } from '../../utils/formatMoney';
 import { bookingInclude, formatBooking } from './bookingService';
 
 type EmailKind = 'ticket' | 'cancelled' | 'refunded';
@@ -11,10 +12,6 @@ const QR_CONTENT_ID = 'ticket-qr';
 // Tên phim, tên khách do người dùng nhập: đổi ký tự đặc biệt để không chèn được HTML vào thư
 function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
-function formatMoney(value: { toString(): string }): string {
-  return `${Number(value).toLocaleString('vi-VN')} ₫`;
 }
 
 // Địa chỉ web đặt trong thư: trên web thật lấy địa chỉ https, chạy ở máy thì lấy localhost

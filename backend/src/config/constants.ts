@@ -34,6 +34,13 @@ export const EMAIL_WINDOW_MINUTES = 60;
 export const MAX_REQUESTS_PER_EMAIL = 5; // tính riêng cho đăng ký và khôi phục mật khẩu
 export const MAX_EMAILS_PER_IP = 20;
 
+// Trợ lý AI: giới hạn số câu hỏi để không dùng quá gói miễn phí
+export const CHAT_DAILY_LIMIT = 20; // số câu mỗi khách được hỏi trong 1 ngày
+export const CHAT_DAILY_LIMIT_ALL = 100; // số câu cả website được hỏi trong 1 ngày
+export const CHAT_PER_MINUTE = 5;
+export const CHAT_MAX_LENGTH = 300; // số ký tự tối đa của 1 câu hỏi
+export const CHAT_HISTORY_SIZE = 6; // số tin nhắn trước đó gửi kèm, để AI hiểu câu hỏi nối tiếp
+
 // Các trang web được phép gọi API từ trình duyệt (CORS).
 // Đổi tên miền thì đặt biến CORS_ORIGINS, nhiều địa chỉ cách nhau bằng dấu phẩy.
 export const DEFAULT_CORS_ORIGINS = 'http://localhost:5173,https://thientruongcinema.onrender.com';

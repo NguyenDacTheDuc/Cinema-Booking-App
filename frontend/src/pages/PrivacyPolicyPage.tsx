@@ -91,6 +91,7 @@ const sections: LegalSection[] = [
           items={[
             'Có sự đồng ý của bạn.',
             'Dịch vụ gửi email (Gmail của Google) nhận địa chỉ email và nội dung thư gửi cho bạn, gồm mã xác nhận khi đăng ký hoặc khôi phục mật khẩu, vé điện tử và thông báo hủy vé, hoàn tiền.',
+            'Dịch vụ AI (Groq) nhận nội dung bạn nhập vào khung trò chuyện với trợ lý AI để soạn câu trả lời. Chúng tôi không gửi kèm họ tên, email, số điện thoại hay vé của bạn, đồng thời tự động ẩn email, số điện thoại, mã vé và số thẻ nếu bạn lỡ nhập. Chúng tôi không lưu nội dung trò chuyện, chỉ lưu số câu bạn đã hỏi trong ngày.',
             'Theo yêu cầu của cơ quan nhà nước có thẩm quyền, theo quy định của pháp luật.',
             'Để bảo vệ quyền lợi hợp pháp của khách hàng và của Cinema Booking khi có tranh chấp.',
           ]}
@@ -206,7 +207,7 @@ function PrivacyPolicyPage() {
     <LegalPage
       title="Chính sách bảo mật"
       subtitle="Cách chúng tôi thu thập, sử dụng và bảo vệ thông tin cá nhân của bạn."
-      lastUpdated="11/10/2026"
+      lastUpdated="31/12/2026"
       intro={intro}
       sections={sections}
     />

@@ -66,8 +66,9 @@ export async function startTestDatabase(): Promise<() => Promise<void>> {
     }
     await postgres.createDatabase('cinema_test');
 
-    // Prisma tự đọc file .env: xóa thông tin gửi email để test không bao giờ gửi thư thật
-    for (const name of ['GMAIL_CLIENT_ID', 'GMAIL_CLIENT_SECRET', 'GMAIL_REFRESH_TOKEN', 'EMAIL_FROM']) process.env[name] = '';
+    // Prisma tự đọc file .env: xóa thông tin gửi email và key AI để test không bao giờ gửi thư thật hay gọi AI thật
+    const names = ['GMAIL_CLIENT_ID', 'GMAIL_CLIENT_SECRET', 'GMAIL_REFRESH_TOKEN', 'EMAIL_FROM', 'AI_API_KEY', 'AI_BASE_URL', 'AI_MODELS'];
+    for (const name of names) process.env[name] = '';
     // connection_limit=25: đủ kết nối để 20 người giữ ghế thật sự chạy cùng lúc
     process.env.DATABASE_URL = `postgresql://test:test@127.0.0.1:${port}/cinema_test?connection_limit=25`;
     execFileSync(process.execPath, [require.resolve('prisma/build/index.js'), 'migrate', 'deploy'], {

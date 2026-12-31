@@ -17,6 +17,7 @@ import bookingRoute from './modules/booking/bookingRoute';
 import paymentRoute from './modules/payment/paymentRoute';
 import foodRoute from './modules/food/foodRoute';
 import dashboardRoute from './modules/dashboard/dashboardRoute';
+import chatRoute from './modules/chat/chatRoute';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -41,6 +42,7 @@ app.use('/api', bookingRoute);
 app.use('/api', paymentRoute);
 app.use('/api', foodRoute);
 app.use('/api/dashboard', dashboardRoute);
+app.use('/api', chatRoute);
 // errorHandler bắt buộc đặt sau cùng, sau mọi route
 app.use(errorHandler);
 
