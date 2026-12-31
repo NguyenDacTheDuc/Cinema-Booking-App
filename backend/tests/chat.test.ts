@@ -202,7 +202,7 @@ test('2. Hỏi suất 8 giờ tối: AI tra dữ liệu thật rồi trả lời
   };
   const { status, data } = await call('POST', '/chat', token, { message: 'Tối mai có phim hành động nào lúc 8h không, đi 2 người' });
   assert.equal(status, 200);
-  assert.equal(data.reply, `Có suất **20:00**, gợi ý Combo Cặp Đôi. [Đặt vé 20:00 ngày ${dayLabel}](/booking/${evening})`);
+  assert.equal(data.reply, `Có suất **20:00**, gợi ý Combo Cặp Đôi. [Đặt vé 20:00 ngày ${dayLabel}, Rạp Thiên Trường](/booking/${evening})`);
   assert.equal(data.remaining, 19);
 
   const [first, second, third] = aiRequests;
@@ -257,7 +257,7 @@ test('5. Link bịa bị bỏ, link thật giữ nguyên, suất sắp chiếu k
     askAi = () => ({ content });
     return (await ask(id, 'x')).reply;
   };
-  const real = `[Đặt vé 20:00 ngày ${dayLabel}](/booking/${evening})`;
+  const real = `[Đặt vé 20:00 ngày ${dayLabel}, Rạp Thiên Trường](/booking/${evening})`;
   assert.equal(await reply('[Đặt vé](/booking/999999), [a](https://lua-dao.com), [b](javascript:alert(1)), [c](/admin)'), 'Đặt vé, a, b), c');
   assert.equal(await reply(`Xem /booking/${evening} hoặc [/booking/${evening}](/booking/${evening}).`), `Xem ${real} hoặc ${real}.`);
   assert.equal(
@@ -330,7 +330,7 @@ test('10. Công cụ: không có kết quả thì nói rõ và gợi ý, tham s�
   const none = await runTool('search_showtimes', { movie: 'Lat mat', date: tomorrow, from_time: '23:00' });
   // Sai ngày thì ưu tiên suất cùng thể loại, cùng khung giờ, không phải suất sớm nhất
   const near = await runTool('search_showtimes', { genre: 'hanh dong', date: '2020-01-01', from_time: '19:00', to_time: '21:30' });
-  assert.match(near, /^KHÔNG có suất nào khớp.*\n- 20:00-22:00[^\n]*$/);
+  assert.match(near, /^KHÔNG có suất nào khớp.*\n- KHÁC ngày khách hỏi \| 20:00-22:00[^\n]*$/);
   assert.match(none, /^KHÔNG có suất nào khớp/);
   assert.equal(none.split('\n').length, 3); // gợi ý 2 suất khác của đúng phim đó
   assert.match(await runTool('search_showtimes', { movie: 'Avatar' }), /^KHÔNG có suất nào khớp[\s\S]*Mai/);

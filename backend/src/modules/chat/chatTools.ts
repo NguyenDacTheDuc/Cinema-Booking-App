@@ -15,6 +15,7 @@ import { getShowtimes } from '../showtime/showtimeService';
 
 const MAX_MOVIES = 10;
 const MAX_SHOWTIMES = 8;
+const MAX_SUGGESTIONS = 4; // số suất gợi ý khi không có suất đúng yêu cầu
 const WEEKDAYS = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
 const FOOD_LABELS = { combo: 'Combo', popcorn: 'Bắp rang', drink: 'Nước uống', snack: 'Ăn vặt nóng', meal: 'Món no và bánh' };
 
@@ -167,19 +168,20 @@ async function searchShowtimes(args: Args): Promise<string> {
   const getStartAt = ({ showDate, startTime }: Showtime) => new Date(`${showDate}T${startTime}:00+07:00`).getTime();
 
   // Số điều kiện khách hỏi mà suất chiếu đáp ứng. Đúng phim quan trọng hơn các điều kiện còn lại
-  const conditions: [weight: number, isMet: (showtime: Showtime) => boolean][] = [
-    [5, ({ movie }) => isMatch(movie.title, args.movie)],
-    [1, ({ movie }) => !args.genre || getGenreNames(movieById.get(movie.id)).some((genre) => isMatch(genre, args.genre))],
-    [1, ({ room }) => isMatch(`${room.cinema.name} ${cinemaById.get(room.cinema.id)?.address}`, args.cinema)],
-    [1, ({ showDate }) => !args.date || showDate === args.date],
+  const conditions: [name: string, weight: number, isMet: (showtime: Showtime) => boolean][] = [
+    ['phim', 5, ({ movie }) => isMatch(movie.title, args.movie)],
+    ['thể loại', 1, ({ movie }) => !args.genre || getGenreNames(movieById.get(movie.id)).some((genre) => isMatch(genre, args.genre))],
+    ['rạp', 1, ({ room }) => isMatch(`${room.cinema.name} ${cinemaById.get(room.cinema.id)?.address}`, args.cinema)],
+    ['ngày', 1, ({ showDate }) => !args.date || showDate === args.date],
     [
+      'giờ',
       1,
       ({ startTime }) =>
         (!args.from_time || startTime >= args.from_time.padStart(5, '0')) && (!args.to_time || startTime <= args.to_time.padStart(5, '0')),
     ],
   ];
-  const getScore = (showtime: Showtime) => conditions.reduce((sum, [weight, isMet]) => sum + (isMet(showtime) ? weight : 0), 0);
-  const fullScore = conditions.reduce((sum, [weight]) => sum + weight, 0);
+  const getScore = (showtime: Showtime) => conditions.reduce((sum, [, weight, isMet]) => sum + (isMet(showtime) ? weight : 0), 0);
+  const fullScore = conditions.reduce((sum, [, weight]) => sum + weight, 0);
 
   // Chỉ các suất ở rạp đang hoạt động
   const active = allShowtimes.filter((showtime) => cinemaById.has(showtime.room.cinema.id));
@@ -191,11 +193,13 @@ async function searchShowtimes(args: Args): Promise<string> {
   const list = found.length > 0 ? found : upcoming.filter((showtime) => getScore(showtime) === bestScore);
   if (list.length === 0) return 'Rạp chưa có suất chiếu nào sắp tới';
 
-  const shown = list.slice(0, MAX_SHOWTIMES);
+  const shown = list.slice(0, found.length > 0 ? MAX_SHOWTIMES : MAX_SUGGESTIONS);
   const seats = await describeSeats(shown.map((showtime) => showtime.id));
   const lines = shown.map((showtime) => {
     const onSale = Date.now() < getStartAt(showtime) - ONLINE_SALES_CUTOFF_MINUTES * 60 * 1000;
+    const differences = conditions.filter(([, , isMet]) => !isMet(showtime)).map(([name]) => name);
     return `- ${[
+      differences.length > 0 && `KHÁC ${differences.join(', ')} khách hỏi`,
       `${showtime.startTime}-${showtime.endTime} ${describeDate(showtime.showDate)}`,
       showtime.movie.title,
       getGenreNames(movieById.get(showtime.movie.id)).join(', '),
@@ -210,10 +214,12 @@ async function searchShowtimes(args: Args): Promise<string> {
   if (found.length === 0) {
     const started = active.some((showtime) => getStartAt(showtime) <= Date.now() && getScore(showtime) === fullScore);
     lines.unshift(
-      `${started ? 'Các suất khớp yêu cầu ĐÃ CHIẾU RỒI' : 'KHÔNG có suất nào khớp yêu cầu'}. Các suất gần giống để gợi ý (có thể khác ngày, giờ, rạp hoặc phim):`,
+      started
+        ? 'KHÔNG còn suất nào khớp: các suất đúng yêu cầu ĐÃ CHIẾU RỒI, hãy nói rõ điều này với khách. Suất gần giống để gợi ý:'
+        : 'KHÔNG có suất nào khớp yêu cầu, hãy nói rõ điều này trước. Suất gần giống để gợi ý:',
     );
   }
-  if (list.length > MAX_SHOWTIMES) lines.push(`Còn ${list.length - MAX_SHOWTIMES} suất khác chưa liệt kê`);
+  if (list.length > shown.length) lines.push(`Còn ${list.length - shown.length} suất khác chưa liệt kê`);
   return lines.join('\n');
 }
 

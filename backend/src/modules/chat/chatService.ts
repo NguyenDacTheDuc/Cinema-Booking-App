@@ -77,7 +77,7 @@ async function askAssistant({ message, history }: ChatInput): Promise<string> {
 }
 
 // AI có thể viết sai link: chỉ giữ link tới trang, phim và suất chiếu có thật, link khác chỉ còn chữ.
-// Link đặt vé được ghi lại giờ chiếu lấy từ database, nên chữ trên link luôn đúng với suất sẽ mở ra.
+// Link đặt vé được ghi lại giờ chiếu và rạp lấy từ database, nên chữ trên link luôn đúng với suất sẽ mở ra.
 async function checkLinks(text: string): Promise<string> {
   // AI viết đường dẫn trần thì đổi thành [chữ](đường dẫn), link đã đúng dạng thì giữ nguyên
   const reply = text
@@ -92,13 +92,13 @@ async function checkLinks(text: string): Promise<string> {
   const showtimeIds = [...reply.matchAll(/\]\(\/booking\/(\d{1,9})\)/g)].map((match) => Number(match[1]));
   const showtimes = await prisma.showtime.findMany({
     where: { id: { in: showtimeIds } },
-    select: { id: true, showDate: true, startTime: true },
+    select: { id: true, showDate: true, startTime: true, room: { select: { cinema: { select: { name: true } } } } },
   });
   const bookingLabels = new Map<string, string>();
-  for (const { id, showDate, startTime } of showtimes) {
+  for (const { id, showDate, startTime, room } of showtimes) {
     if (Date.now() >= getShowtimeStartAt(showDate, startTime).getTime() - ONLINE_SALES_CUTOFF_MINUTES * 60 * 1000) continue;
     const [, month, day] = formatDate(showDate).split('-');
-    bookingLabels.set(`/booking/${id}`, `Đặt vé ${formatTime(startTime)} ngày ${day}/${month}`);
+    bookingLabels.set(`/booking/${id}`, `Đặt vé ${formatTime(startTime)} ngày ${day}/${month}, ${room.cinema.name}`);
   }
   const moviePaths = new Set(reply.includes('](/movie/') ? (await getMovies({})).map((movie) => getMoviePath(movie.title)) : []);
 
