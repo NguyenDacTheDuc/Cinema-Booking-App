@@ -13,6 +13,7 @@ import QuantityStepper from '../components/food/QuantityStepper'
 import { useAuth } from '../hooks/useAuth'
 import { useFetch } from '../hooks/useFetch'
 import type { PaymentMethod } from '../types/booking'
+import { CANCEL_BEFORE_HOURS } from '../utils/bookingStatus'
 import { formatMoney } from '../utils/format'
 import { getHoldSecondsLeft } from '../utils/seatHold'
 
@@ -510,7 +511,13 @@ function CheckoutPage() {
                   onChange={(e) => setAgreed(e.target.checked)}
                   className="mt-0.5 size-4 shrink-0 accent-title"
                 />
-                Tôi đã kiểm tra thông tin vé và đồng ý rằng vé đã thanh toán không thể đổi hoặc hoàn tiền.
+                <span>
+                  Tôi đã kiểm tra thông tin vé và đồng ý với{' '}
+                  <Link to="/terms" target="_blank" className="text-title hover:underline">
+                    Điều khoản sử dụng
+                  </Link>
+                  . Vé được hủy và hoàn 100% chậm nhất {CANCEL_BEFORE_HOURS} giờ trước giờ chiếu.
+                </span>
               </label>
 
               <button

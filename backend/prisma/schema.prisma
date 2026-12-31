@@ -43,13 +43,16 @@ enum BookingStatus {
   confirmed // đã thanh toán
   expired // hết hạn thanh toán
   cancelled // khách tự hủy khi chưa thanh toán
+  refund_pending // khách hủy vé đã thanh toán, chờ admin hoàn tiền
+  refunded // đã hoàn tiền
 }
 
 enum PaymentStatus {
   pending
   success
   failed
-  refund_required // VNPay đã thu tiền nhưng không giao được vé, phải hoàn lại
+  refund_required // VNPay đã thu tiền nhưng không giao được vé hoặc khách đã hủy vé, phải hoàn lại
+  refunded // đã hoàn tiền
 }
 
 model SeatType {
@@ -184,6 +187,8 @@ model Booking {
   expiresAt   DateTime? // đơn chờ thanh toán: các ghế được giữ tới lúc này
   seats       Json? // ghế và giá lúc tạo đơn, còn lại cả khi ghế đã nhả (đơn hết hạn, đã hủy)
   checkedInAt DateTime? // lúc nhân viên soát vé cho vào rạp, null: chưa vào
+  cancelledAt DateTime? // lúc khách hủy vé đã thanh toán
+  refundedAt  DateTime? // lúc hoàn tiền xong cho vé đã hủy
 
   user     User          @relation(fields: [userId], references: [id], onDelete: NoAction)
   showtime Showtime      @relation(fields: [showtimeId], references: [id], onDelete: NoAction)
@@ -207,6 +212,10 @@ model Payment {
   confirmedBy   String?       @db.VarChar(10) // nhận kết quả qua đâu: "ipn" hoặc "return"
   createdAt     DateTime      @default(now())
   completedAt   DateTime?
+
+  refundMethod        String?   @db.VarChar(10) // "vnpay": gọi API hoàn tiền, "manual": admin tự chuyển tiền
+  refundTransactionNo String?   @db.VarChar(30) // mã giao dịch hoàn tiền bên VNPay
+  refundedAt          DateTime?
 
   booking Booking @relation(fields: [bookingId], references: [id], onDelete: NoAction)
 

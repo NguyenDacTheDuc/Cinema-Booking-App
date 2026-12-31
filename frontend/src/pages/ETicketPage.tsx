@@ -6,7 +6,7 @@ import BookingSteps from '../components/booking/BookingSteps'
 import { FilmIcon } from '../components/icons/Icons'
 import { useFetch } from '../hooks/useFetch'
 import type { Booking } from '../types/booking'
-import { getBookingBadge } from '../utils/bookingStatus'
+import { CANCEL_BEFORE_HOURS, getBookingBadge } from '../utils/bookingStatus'
 import { formatDateTime, formatMoney } from '../utils/format'
 
 const WEEKDAYS = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy']
@@ -15,7 +15,7 @@ const notes = [
   'Vui lòng có mặt tại rạp trước giờ chiếu ít nhất 15 phút.',
   'Xuất trình mã QR hoặc mã đặt vé cho nhân viên tại quầy để vào phòng chiếu.',
   'Vé chỉ có giá trị cho suất chiếu, phòng chiếu và ghế ghi trên vé.',
-  'Vé đã thanh toán không thể đổi hoặc hoàn tiền.',
+  `Hủy vé và nhận lại 100% tiền trong mục Vé của tôi, chậm nhất ${CANCEL_BEFORE_HOURS} giờ trước giờ chiếu.`,
 ]
 
 // "2026-10-10" -> "Thứ Bảy, 10/10/2026"
@@ -100,11 +100,11 @@ function ETicketPage() {
     )
   }
 
-  // Chưa thanh toán xong thì chưa có vé, không hiện mã QR
+  // Chưa thanh toán xong hoặc đã hủy thì không có vé, không hiện mã QR
   if (booking.status !== 'confirmed') {
     return (
       <div className="mx-auto max-w-7xl px-4 py-16 text-center">
-        <p className="text-2xl font-bold">Đơn này chưa có vé điện tử</p>
+        <p className="text-2xl font-bold">{booking.cancelledAt ? 'Vé này đã được hủy' : 'Đơn này không có vé điện tử'}</p>
         <p className="mt-2 text-lg text-navy/70">Trạng thái: {getBookingBadge(booking).label}</p>
         <Link to="/account/tickets" className="mt-4 inline-block text-lg text-title hover:underline">
           Xem vé của tôi

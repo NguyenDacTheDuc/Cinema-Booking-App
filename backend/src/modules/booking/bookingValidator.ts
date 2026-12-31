@@ -34,12 +34,18 @@ export const bookingListQuerySchema = z.object({
   page: z.coerce.number('Số trang không hợp lệ').int('Số trang không hợp lệ').min(1, 'Số trang không hợp lệ').max(100000, 'Số trang không hợp lệ').default(1),
   pageSize: z.coerce.number('Số đơn mỗi trang không hợp lệ').int('Số đơn mỗi trang không hợp lệ').min(1, 'Số đơn mỗi trang không hợp lệ').max(50, 'Mỗi trang tối đa 50 đơn').default(10),
   search: z.string('Từ khóa không hợp lệ').trim().max(200, 'Từ khóa quá dài').default(''),
-  status: z.enum(['pending', 'confirmed', 'expired', 'cancelled'], 'Trạng thái không hợp lệ').optional(),
+  status: z.enum(['pending', 'confirmed', 'expired', 'cancelled', 'refund_pending', 'refunded'], 'Trạng thái không hợp lệ').optional(),
+});
+
+// Admin hoàn tiền: qua API của VNPay, hoặc đã tự chuyển tiền cho khách
+export const refundSchema = z.object({
+  method: z.enum(['vnpay', 'manual'], 'Cách hoàn tiền không hợp lệ'),
 });
 
 // Mã đặt vé khi soát vé: "CB" + 8 ký tự, gõ chữ thường cũng được
 export const bookingCodeSchema = z.string().trim().toUpperCase().regex(/^CB[A-Z0-9]{8}$/);
 
 export type BookingListQuery = z.infer<typeof bookingListQuerySchema>;
+export type RefundInput = z.infer<typeof refundSchema>;
 export type LockSeatsInput = z.infer<typeof lockSeatsSchema>;
 export type CreateBookingInput = z.infer<typeof createBookingSchema>;

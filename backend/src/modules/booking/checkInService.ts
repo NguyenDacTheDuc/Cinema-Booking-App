@@ -29,6 +29,9 @@ function getRefusal(booking: CheckInBooking, now: Date): string | null {
     const usedAt = new Date(booking.checkedInAt.getTime() + VIETNAM_OFFSET_MS);
     return `Vé đã được sử dụng lúc ${formatTime(usedAt)} ngày ${formatShowDate(usedAt)}`;
   }
+  if (booking.status === 'refund_pending' || booking.status === 'refunded') {
+    return 'Vé này đã được khách hủy';
+  }
   if (booking.status !== 'confirmed') {
     return 'Đơn đặt vé chưa được thanh toán';
   }
@@ -67,13 +70,13 @@ export async function confirmCheckIn(bookingCode: string) {
     throw new AppError(refusal, 409);
   }
 
-  // Kèm điều kiện "chưa vào": 2 người cùng quét 1 vé thì chỉ 1 người xác nhận được
+  // Kèm điều kiện "chưa vào" và "chưa hủy": 2 người cùng quét 1 vé, hoặc khách hủy đúng lúc này, thì chỉ 1 bên được
   const { count } = await prisma.booking.updateMany({
-    where: { id: booking.id, checkedInAt: null },
+    where: { id: booking.id, status: 'confirmed', checkedInAt: null },
     data: { checkedInAt: now },
   });
   if (count === 0) {
-    throw new AppError('Vé vừa được sử dụng ở một máy soát vé khác', 409);
+    throw new AppError('Vé vừa được sử dụng ở máy khác hoặc vừa bị hủy, vui lòng quét lại', 409);
   }
   return { booking: formatBooking({ ...booking, checkedInAt: now }), refusal: null };
 }

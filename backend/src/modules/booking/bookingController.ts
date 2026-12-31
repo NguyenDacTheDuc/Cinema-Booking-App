@@ -1,6 +1,8 @@
 import { Request, Response } from 'express';
 import * as bookingService from './bookingService';
 import * as checkInService from './checkInService';
+import * as refundService from './refundService';
+import { sendBookingEmail } from './bookingEmail';
 import * as paymentService from '../payment/paymentService';
 import { sendSuccess } from '../../utils/apiResponse';
 import { parseId } from '../../utils/parseId';
@@ -35,11 +37,23 @@ export async function createBooking(req: Request, res: Response) {
   const online = paymentService.isVnpayEnabled() && req.body.method !== 'demo';
   const booking = await bookingService.createBooking(userId, req.body, online ? 'pending' : 'confirmed');
   const paymentUrl = online ? await paymentService.createPaymentUrl(userId, booking.id, req) : null;
+  // Trả qua VNPay thì gửi vé khi VNPay báo thành công. Không chờ gửi xong để khách thấy vé ngay
+  if (!online) void sendBookingEmail(booking.id, 'ticket');
   sendSuccess(res, { booking, paymentUrl }, 201);
 }
 
 export async function cancelBooking(req: Request, res: Response) {
   const booking = await bookingService.cancelBooking(req.user!.userId, parseId(req.params.id));
+  sendSuccess(res, booking);
+}
+
+export async function cancelPaidBooking(req: Request, res: Response) {
+  const booking = await refundService.cancelPaidBooking(req.user!.userId, parseId(req.params.id));
+  sendSuccess(res, booking);
+}
+
+export async function refundBooking(req: Request, res: Response) {
+  const booking = await refundService.refundBooking(parseId(req.params.id), req.body.method);
   sendSuccess(res, booking);
 }
 

@@ -8,6 +8,9 @@ export const PAYMENT_MINUTES = 10;
 export const PAYMENT_GRACE_MINUTES = 2;
 export const MAX_SEATS_PER_BOOKING = 8;
 export const MAX_FOOD_QUANTITY = 10; // số phần tối đa của mỗi món trong 1 đơn
+// Khách hủy vé đã thanh toán chậm nhất trước giờ chiếu chừng này giờ.
+// Đổi thì đổi cả frontend/src/utils/bookingStatus.ts
+export const CANCEL_BEFORE_HOURS = 9;
 export const CHECK_IN_EARLY_MINUTES = 60; // suất chiếu ngay sau nửa đêm: cho vào sớm từ ngày hôm trước
 
 // Giới hạn số lần đăng nhập sai

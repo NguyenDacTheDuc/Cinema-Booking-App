@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { CANCEL_BEFORE_HOURS } from '../utils/bookingStatus'
 import LegalPage, { BulletList, NoteBox, legalLinkClass as linkClass, type LegalSection } from '../components/common/LegalPage'
 
 // Chú thích màu ghế, cùng màu với sơ đồ ghế ở trang chọn ghế
@@ -153,7 +154,8 @@ const sections: LegalSection[] = [
           items={[
             'Có mặt tại rạp trước giờ chiếu ít nhất 15 phút.',
             'Đưa mã QR hoặc mã đặt vé cho nhân viên tại quầy để vào phòng chiếu, không cần in vé.',
-            'Vé đã thanh toán không hỗ trợ đổi hoặc hoàn tiền.',
+            'Vé cũng được gửi vào email của tài khoản. Không thấy thư thì kiểm tra mục Thư rác.',
+            `Muốn hủy vé, vào Vé của tôi và bấm Hủy vé chậm nhất ${CANCEL_BEFORE_HOURS} giờ trước giờ chiếu. Cả đơn được hủy cùng lúc và hoàn 100% số tiền.`,
           ]}
         />
       </>
@@ -183,7 +185,7 @@ function BookingGuidePage() {
     <LegalPage
       title="Hướng dẫn đặt vé"
       subtitle="Đặt vé xem phim trực tuyến chỉ với 6 bước đơn giản."
-      lastUpdated="11/10/2026"
+      lastUpdated="31/12/2026"
       intro={intro}
       sections={sections}
     />

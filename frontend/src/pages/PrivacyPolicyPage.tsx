@@ -90,7 +90,7 @@ const sections: LegalSection[] = [
         <BulletList
           items={[
             'Có sự đồng ý của bạn.',
-            'Dịch vụ gửi email (Gmail của Google) nhận địa chỉ email của bạn, chỉ để gửi mã xác nhận khi đăng ký hoặc khôi phục mật khẩu.',
+            'Dịch vụ gửi email (Gmail của Google) nhận địa chỉ email và nội dung thư gửi cho bạn, gồm mã xác nhận khi đăng ký hoặc khôi phục mật khẩu, vé điện tử và thông báo hủy vé, hoàn tiền.',
             'Theo yêu cầu của cơ quan nhà nước có thẩm quyền, theo quy định của pháp luật.',
             'Để bảo vệ quyền lợi hợp pháp của khách hàng và của Cinema Booking khi có tranh chấp.',
           ]}

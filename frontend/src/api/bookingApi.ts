@@ -1,6 +1,6 @@
 import axiosClient from './axiosClient';
 import type { ApiResponse } from '../types/api';
-import type { AdminBookingPage, AdminBookingQuery, Booking, CheckInResult, PaymentMethod, PaymentResult, SeatHold, SeatMapItem } from '../types/booking';
+import type { AdminBooking, AdminBookingPage, AdminBookingQuery, Booking, CheckInResult, PaymentMethod, PaymentResult, RefundMethod, SeatHold, SeatMapItem } from '../types/booking';
 
 // Đồng hồ máy khách có thể nhanh hoặc chậm hơn server, nên tính lại hạn giữ ghế theo đồng hồ máy khách
 // từ thời gian còn lại mà server trả về. Nếu không, máy nhanh 1 phút sẽ chỉ thấy đếm từ 4:00.
@@ -65,6 +65,18 @@ export async function payBooking(id: number): Promise<string> {
 // Khách hàng: hủy đơn chưa thanh toán, nhả ghế
 export async function cancelBooking(id: number): Promise<Booking> {
   const res = await axiosClient.post<ApiResponse<Booking>>(`/bookings/${id}/cancel`);
+  return res.data.data;
+}
+
+// Khách hàng: hủy vé đã thanh toán, đơn chuyển sang chờ hoàn tiền
+export async function cancelPaidBooking(id: number): Promise<Booking> {
+  const res = await axiosClient.post<ApiResponse<Booking>>(`/bookings/${id}/cancel-paid`);
+  return res.data.data;
+}
+
+// Admin: hoàn tiền cho 1 đơn, trả về đơn sau khi hoàn
+export async function refundBooking(id: number, method: RefundMethod): Promise<AdminBooking> {
+  const res = await axiosClient.post<ApiResponse<AdminBooking>>(`/bookings/${id}/refund`, { method });
   return res.data.data;
 }
 

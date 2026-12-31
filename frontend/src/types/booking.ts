@@ -1,8 +1,12 @@
-// Chờ thanh toán, đã thanh toán, hết hạn thanh toán, khách tự hủy
-export type BookingStatus = 'pending' | 'confirmed' | 'expired' | 'cancelled';
+// Chờ thanh toán, đã thanh toán, hết hạn thanh toán, khách tự hủy khi chưa thanh toán,
+// khách hủy vé đã thanh toán và chờ hoàn tiền, đã hoàn tiền
+export type BookingStatus = 'pending' | 'confirmed' | 'expired' | 'cancelled' | 'refund_pending' | 'refunded';
 
-// refund_required: VNPay đã thu tiền nhưng không giao được vé, phải hoàn lại
-export type PaymentStatus = 'pending' | 'success' | 'failed' | 'refund_required';
+// refund_required: VNPay đã thu tiền nhưng không giao được vé hoặc khách đã hủy vé, phải hoàn lại
+export type PaymentStatus = 'pending' | 'success' | 'failed' | 'refund_required' | 'refunded';
+
+// Cách admin hoàn tiền: gọi API của VNPay, hoặc đã tự chuyển tiền cho khách
+export type RefundMethod = 'vnpay' | 'manual';
 
 // Cách thanh toán khách chọn, demo là mô phỏng
 export type PaymentMethod = 'vnpay' | 'demo'
@@ -19,6 +23,9 @@ export interface Payment {
   confirmedBy: 'ipn' | 'return' | null; // nhận kết quả từ máy chủ VNPay hay từ trình duyệt của khách
   createdAt: string;
   completedAt: string | null;
+  refundMethod: RefundMethod | null;
+  refundTransactionNo: string | null; // mã giao dịch hoàn tiền bên VNPay
+  refundedAt: string | null;
 }
 
 // Kết quả thanh toán khi VNPay đưa khách quay về web (GET /payments/vnpay/return)
@@ -53,6 +60,10 @@ export interface Booking {
   checkedInAt: string | null; // lúc soát vé cho vào rạp, dạng ISO, null là chưa vào
   totalAmount: string; // tiền vé + bắp nước, Decimal nên là chuỗi, ví dụ "190000"
   status: BookingStatus;
+  cancelledAt: string | null; // lúc khách hủy vé đã thanh toán
+  refundedAt: string | null; // lúc hoàn tiền xong cho vé đã hủy
+  cancelUntil: string | null; // vé đã thanh toán, chưa dùng: hạn cuối để hủy, dạng ISO
+  canCancel: boolean; // bây giờ còn hủy được không, do server tính
   payMsLeft: number | null; // đơn chờ thanh toán: thời gian còn lại để trả tiền, do server tính
   payments: Payment[];
   showtime: {

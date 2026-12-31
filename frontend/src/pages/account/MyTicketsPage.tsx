@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { getErrorMessage } from '../../api/axiosClient'
-import { cancelBooking, getMyBookings, payBooking } from '../../api/bookingApi'
+import { cancelBooking, cancelPaidBooking, getMyBookings, payBooking } from '../../api/bookingApi'
 import { getMyRatings, rateMovie } from '../../api/movieApi'
 import NoticeModal from '../../components/common/NoticeModal'
 import Pagination from '../../components/common/Pagination'
@@ -9,8 +9,8 @@ import RatingStars from '../../components/movie/RatingStars'
 import { useFetch } from '../../hooks/useFetch'
 import { usePagination } from '../../hooks/usePagination'
 import type { Booking } from '../../types/booking'
-import { getBookingBadge, needsRefund } from '../../utils/bookingStatus'
-import { formatDate, formatMoney } from '../../utils/format'
+import { CANCEL_BEFORE_HOURS, getBookingBadge, needsRefund } from '../../utils/bookingStatus'
+import { formatDate, formatDateTime, formatMoney } from '../../utils/format'
 
 type Tab = 'upcoming' | 'watched' | 'closed'
 
@@ -110,19 +110,79 @@ function PendingActions({ booking, onChanged, onError }: { booking: Booking; onC
   )
 }
 
+// Vé đã thanh toán, chưa chiếu: nút hủy vé, hoặc lời nhắn đã quá hạn hủy
+function CancelTicket({ booking, onCancelled, onChanged, onError }: { booking: Booking; onCancelled: () => void; onChanged: () => void; onError: (message: string) => void }) {
+  const [busy, setBusy] = useState(false)
+  if (!booking.cancelUntil) return null
+
+  async function handleCancel() {
+    const count = booking.tickets.length
+    const question = `Hủy đơn ${booking.bookingCode}? ${count > 1 ? `Tất cả ${count} ghế trong đơn sẽ bị hủy cùng lúc. ` : ''}Bạn được hoàn 100% (${formatMoney(booking.totalAmount)}) và không khôi phục lại vé được.`
+    if (!window.confirm(question)) return
+    setBusy(true)
+    try {
+      await cancelPaidBooking(booking.id)
+      onCancelled()
+    } catch (err) {
+      onError(getErrorMessage(err))
+    }
+    setBusy(false)
+    onChanged()
+  }
+
+  if (!booking.canCancel) {
+    return <p className="mt-3 text-sm text-navy/60">Đã quá hạn hủy vé ({CANCEL_BEFORE_HOURS} giờ trước giờ chiếu).</p>
+  }
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-3">
+      <button
+        type="button"
+        onClick={handleCancel}
+        disabled={busy}
+        className="whitespace-nowrap rounded border border-red-500 px-4 py-1.5 font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+      >
+        {busy ? 'Đang hủy...' : 'Hủy vé'}
+      </button>
+      <p className="text-sm text-navy/60">Hủy được đến {formatDateTime(booking.cancelUntil)}, hoàn 100%</p>
+    </div>
+  )
+}
+
+// Lời nhắn về việc hoàn tiền của đơn, null là không có gì để nhắn
+function getRefundMessage(booking: Booking): string | null {
+  const support = ' Vui lòng liên hệ rạp kèm mã đặt vé nếu cần hỗ trợ.'
+  if (booking.status === 'refund_pending') {
+    return `Bạn đã hủy vé này${booking.cancelledAt ? ` lúc ${formatDateTime(booking.cancelledAt)}` : ''}. Rạp sẽ hoàn lại 100% số tiền.${support}`
+  }
+  if (needsRefund(booking)) {
+    return booking.status === 'confirmed'
+      ? `Đơn này đã được thanh toán nhiều hơn 1 lần. Khoản thừa sẽ được hoàn lại.${support}`
+      : `VNPay đã nhận tiền nhưng đơn không còn giữ được ghế. Số tiền sẽ được hoàn lại.${support}`
+  }
+  return null
+}
+
+// Lúc hoàn tiền xong, null là chưa hoàn khoản nào
+function getRefundedAt(booking: Booking): string | null {
+  return booking.refundedAt ?? booking.payments.findLast((payment) => payment.status === 'refunded')?.refundedAt ?? null
+}
+
 interface TicketCardProps {
   booking: Booking
   watched: boolean
   stars: number // số sao mình đã chấm cho phim này, 0 là chưa chấm
   rating: boolean // đang gửi đánh giá
   onRate: (movieId: number, stars: number) => void
+  onCancelled: () => void // vừa hủy vé đã thanh toán xong
   onChanged: () => void // đơn vừa đổi trạng thái, tải lại danh sách
   onError: (message: string) => void
 }
 
-function TicketCard({ booking, watched, stars, rating, onRate, onChanged, onError }: TicketCardProps) {
+function TicketCard({ booking, watched, stars, rating, onRate, onCancelled, onChanged, onError }: TicketCardProps) {
   const { showtime } = booking
   const status = getBookingBadge(booking)
+  const refundMessage = getRefundMessage(booking)
+  const refundedAt = getRefundedAt(booking)
   const seats = booking.tickets.map((ticket) => `${ticket.seat.rowLabel}${ticket.seat.columnNumber}`).join(', ')
 
   return (
@@ -197,12 +257,13 @@ function TicketCard({ booking, watched, stars, rating, onRate, onChanged, onErro
         )}
 
         {booking.status === 'pending' && <PendingActions booking={booking} onChanged={onChanged} onError={onError} />}
-        {needsRefund(booking) && (
-          <p className="mt-3 rounded bg-red-50 px-3 py-2 text-sm text-red-700">
-            {booking.status === 'confirmed'
-              ? 'Đơn này đã được thanh toán nhiều hơn 1 lần. Khoản thừa sẽ được hoàn lại.'
-              : 'VNPay đã nhận tiền nhưng ghế đã hết hạn giữ và thuộc về khách khác. Số tiền sẽ được hoàn lại.'}{' '}
-            Vui lòng liên hệ rạp kèm mã đặt vé nếu cần hỗ trợ.
+        {!watched && (
+          <CancelTicket booking={booking} onCancelled={onCancelled} onChanged={onChanged} onError={onError} />
+        )}
+        {refundMessage && <p className="mt-3 rounded bg-red-50 px-3 py-2 text-sm text-red-700">{refundMessage}</p>}
+        {!refundMessage && refundedAt && (
+          <p className="mt-3 rounded bg-green-50 px-3 py-2 text-sm text-green-700">
+            Rạp đã hoàn tiền lúc {formatDateTime(refundedAt)}. Tùy ngân hàng, tiền có thể mất vài ngày làm việc mới về tài khoản.
           </p>
         )}
 
@@ -236,7 +297,7 @@ function MyTicketsPage() {
 
   // Suất chưa kết thúc (gần nhất lên đầu), suất đã chiếu xong (mới nhất lên đầu),
   // và các đơn không thành vé (backend đã sắp đơn mới nhất lên đầu)
-  const closed = (bookings ?? []).filter((booking) => booking.status === 'expired' || booking.status === 'cancelled')
+  const closed = (bookings ?? []).filter((booking) => booking.status !== 'pending' && booking.status !== 'confirmed')
   const active = (bookings ?? []).filter((booking) => !closed.includes(booking))
   const upcoming = active
     .filter((booking) => getEndTime(booking) > now)
@@ -321,6 +382,12 @@ function MyTicketsPage() {
             stars={getStars(booking.showtime.movie.id)}
             rating={ratingMovieId === booking.showtime.movie.id}
             onRate={handleRate}
+            onCancelled={() =>
+              setNotice({
+                title: 'Đã hủy vé',
+                message: 'Rạp sẽ hoàn lại 100% số tiền. Theo dõi trong tab Đã hủy, hết hạn.',
+              })
+            }
             onChanged={() => setReloadKey((value) => value + 1)}
             onError={(message) => setNotice({ title: 'Không thực hiện được', message })}
           />

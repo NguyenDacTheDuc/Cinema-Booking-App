@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { getAdminBookings } from '../../api/bookingApi'
+import { getErrorMessage } from '../../api/axiosClient'
+import { getAdminBookings, refundBooking } from '../../api/bookingApi'
 import Modal from '../../components/admin/Modal'
 import Pagination from '../../components/common/Pagination'
 import { useFetch } from '../../hooks/useFetch'
-import type { AdminBooking, BookingStatus, PaymentStatus } from '../../types/booking'
-import { bookingStatusStyles, getBookingBadge } from '../../utils/bookingStatus'
+import type { AdminBooking, BookingStatus, PaymentStatus, RefundMethod } from '../../types/booking'
+import { bookingStatusStyles, getBookingBadge, needsRefund } from '../../utils/bookingStatus'
 import { formatDate } from '../../utils/format'
 
 // ======================= Hàm hỗ trợ =======================
@@ -32,6 +33,7 @@ const paymentLabels: Record<PaymentStatus, string> = {
   success: 'Thành công',
   failed: 'Không thành công',
   refund_required: 'Cần hoàn tiền',
+  refunded: 'Đã hoàn tiền',
 }
 
 function StatusBadge({ booking }: { booking: AdminBooking }) {
@@ -41,9 +43,78 @@ function StatusBadge({ booking }: { booking: AdminBooking }) {
   )
 }
 
+// ======================= Hoàn tiền =======================
+
+// Khung hoàn tiền trong chi tiết đơn. Đơn không trả qua VNPay thì chỉ hoàn thủ công được
+function RefundPanel({ booking, onRefunded }: { booking: AdminBooking; onRefunded: (booking: AdminBooking) => void }) {
+  const [busy, setBusy] = useState<RefundMethod | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const owed = booking.payments.filter((payment) => payment.status === 'refund_required')
+  const amount = owed.length > 0 ? owed.reduce((sum, payment) => sum + Number(payment.amount), 0) : Number(booking.totalAmount)
+
+  async function handleRefund(method: RefundMethod) {
+    const question =
+      method === 'vnpay'
+        ? `Yêu cầu VNPay hoàn ${formatMoney(amount)} cho khách?`
+        : `Xác nhận bạn đã chuyển trả ${formatMoney(amount)} cho khách? Thao tác này không hoàn tác được.`
+    if (!window.confirm(question)) return
+    setBusy(method)
+    setError(null)
+    try {
+      onRefunded(await refundBooking(booking.id, method))
+    } catch (err) {
+      setError(getErrorMessage(err))
+    }
+    setBusy(null)
+  }
+
+  return (
+    <div className="mt-6 rounded border border-red-200 bg-red-50 px-4 py-4">
+      <p className="font-semibold text-red-700">Cần hoàn cho khách {formatMoney(amount)}</p>
+      <p className="mt-1 text-sm text-navy/70">
+        {booking.cancelledAt && `Khách hủy vé lúc ${formatDateTime(booking.cancelledAt)}. `}
+        {owed.length > 0
+          ? 'Thử hoàn qua VNPay trước. Nếu VNPay từ chối, chuyển tiền cho khách rồi bấm Đã hoàn tiền.'
+          : 'Đơn này không trả qua VNPay. Chuyển tiền cho khách rồi bấm Đã hoàn tiền.'}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-3">
+        {owed.length > 0 && (
+          <button
+            type="button"
+            onClick={() => handleRefund('vnpay')}
+            disabled={busy !== null}
+            className="rounded bg-title px-4 py-2 font-semibold text-white transition hover:bg-navy disabled:opacity-50"
+          >
+            {busy === 'vnpay' ? 'Đang gửi VNPay...' : 'Hoàn qua VNPay'}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => handleRefund('manual')}
+          disabled={busy !== null}
+          className="rounded border border-title px-4 py-2 font-semibold text-title transition hover:bg-title hover:text-white disabled:opacity-50"
+        >
+          {busy === 'manual' ? 'Đang lưu...' : 'Đã hoàn tiền'}
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className="mt-3 text-sm font-semibold text-red-700">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
+
 // ======================= Chi tiết đơn =======================
 
-function BookingDetailModal({ booking, onClose }: { booking: AdminBooking; onClose: () => void }) {
+interface BookingDetailModalProps {
+  booking: AdminBooking
+  onRefunded: (booking: AdminBooking) => void
+  onClose: () => void
+}
+
+function BookingDetailModal({ booking, onRefunded, onClose }: BookingDetailModalProps) {
   const { showtime } = booking
 
   return (
@@ -104,6 +175,13 @@ function BookingDetailModal({ booking, onClose }: { booking: AdminBooking; onClo
           </div>
         </div>
       </div>
+
+      {needsRefund(booking) && <RefundPanel booking={booking} onRefunded={onRefunded} />}
+      {booking.refundedAt && (
+        <p className="mt-6 rounded bg-green-50 px-4 py-3 text-green-700">
+          Đã hoàn tiền cho khách lúc {formatDateTime(booking.refundedAt)}.
+        </p>
+      )}
 
       {/* Danh sách vé: mỗi vé là 1 ghế, giá chốt lúc đặt */}
       <table className="mt-6 w-full text-left">
@@ -167,6 +245,13 @@ function BookingDetailModal({ booking, onClose }: { booking: AdminBooking; onClo
                   {formatDateTime(payment.completedAt ?? payment.createdAt)}
                   {payment.confirmedBy && ` · Nhận kết quả qua ${payment.confirmedBy === 'ipn' ? 'IPN' : 'trình duyệt của khách'}`}
                 </p>
+                {payment.refundedAt && (
+                  <p className="text-sm text-green-700">
+                    Hoàn tiền {formatDateTime(payment.refundedAt)} ·{' '}
+                    {payment.refundMethod === 'vnpay' ? 'Qua VNPay' : 'Admin chuyển thủ công'}
+                    {payment.refundTransactionNo && ` · Mã hoàn tiền ${payment.refundTransactionNo}`}
+                  </p>
+                )}
               </li>
             ))}
           </ul>
@@ -189,12 +274,13 @@ function BookingManagementPage() {
   const [keyword, setKeyword] = useState('') // từ khóa đã gửi lên backend
   const [status, setStatus] = useState<BookingStatus | ''>('')
   const [page, setPage] = useState(1)
+  const [reloadKey, setReloadKey] = useState(0)
   const [detail, setDetail] = useState<AdminBooking | null>(null)
 
   // Đơn đặt vé tăng mãi theo thời gian nên backend lọc và chỉ trả về từng trang
   const { data, loading, error } = useFetch(
     () => getAdminBookings({ page, pageSize: PAGE_SIZE, ...(keyword && { search: keyword }), ...(status && { status }) }),
-    [page, keyword, status],
+    [page, keyword, status, reloadKey],
   )
   const rows = data?.items ?? []
 
@@ -212,7 +298,7 @@ function BookingManagementPage() {
   return (
     <div>
       <h1 className="text-3xl font-bold">Quản lý đơn đặt vé</h1>
-      <p className="mt-2 text-lg text-navy/70">Đơn được tạo khi khách hàng đặt vé, admin chỉ xem.</p>
+      <p className="mt-2 text-lg text-navy/70">Đơn được tạo khi khách hàng đặt vé. Đơn chờ hoàn tiền thì mở Chi tiết để hoàn.</p>
 
       {/* Bộ lọc */}
       <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -312,7 +398,16 @@ function BookingManagementPage() {
 
       <Pagination page={page} pageSize={PAGE_SIZE} total={data?.total ?? 0} onChange={setPage} />
 
-      {detail && <BookingDetailModal booking={detail} onClose={() => setDetail(null)} />}
+      {detail && (
+        <BookingDetailModal
+          booking={detail}
+          onRefunded={(booking) => {
+            setDetail(booking)
+            setReloadKey((value) => value + 1)
+          }}
+          onClose={() => setDetail(null)}
+        />
+      )}
     </div>
   )
 }

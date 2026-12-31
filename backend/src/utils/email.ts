@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { CODE_VALID_MINUTES } from '../config/constants';
 import { AppError } from './appError';
 
@@ -51,20 +52,70 @@ function encodeHeader(text: string): string {
   return `=?UTF-8?B?${Buffer.from(text).toString('base64')}?=`;
 }
 
+// Ảnh nằm trong thư, HTML dùng bằng <img src="cid:contentId">
+export interface InlineImage {
+  contentId: string;
+  filename: string;
+  png: Buffer;
+}
+
+// Mỗi dòng base64 trong email không được dài quá 76 ký tự
+function toBase64Lines(data: Buffer): string {
+  return data.toString('base64').replace(/.{76}/g, '$&\r\n');
+}
+
 // Ghép email theo định dạng chuẩn (MIME) mà Gmail API yêu cầu
-function buildMessage(from: string, to: string, subject: string, html: string): string {
-  const message = [
+function buildMessage(from: string, to: string, subject: string, html: string, image?: InlineImage): string {
+  const headers = [
     `From: ${encodeHeader(SENDER_NAME)} <${from}>`,
     `To: ${to}`,
     `Subject: ${encodeHeader(subject)}`,
     'MIME-Version: 1.0',
+  ];
+  const htmlPart = [
     'Content-Type: text/html; charset=UTF-8',
     'Content-Transfer-Encoding: base64',
     '',
-    // Mỗi dòng base64 trong email không được dài quá 76 ký tự
-    Buffer.from(html).toString('base64').replace(/.{76}/g, '$&\r\n'),
-  ].join('\r\n');
-  return Buffer.from(message).toString('base64url');
+    toBase64Lines(Buffer.from(html)),
+  ];
+  const boundary = `cinema-${randomUUID()}`;
+  const message = image
+    ? [
+        ...headers,
+        `Content-Type: multipart/related; boundary="${boundary}"`,
+        '',
+        `--${boundary}`,
+        ...htmlPart,
+        `--${boundary}`,
+        `Content-Type: image/png; name="${image.filename}"`,
+        'Content-Transfer-Encoding: base64',
+        `Content-ID: <${image.contentId}>`,
+        `Content-Disposition: inline; filename="${image.filename}"`,
+        '',
+        toBase64Lines(image.png),
+        `--${boundary}--`,
+      ]
+    : [...headers, ...htmlPart];
+  return Buffer.from(message.join('\r\n')).toString('base64url');
+}
+
+async function sendWithGmail(config: GmailConfig, to: string, subject: string, html: string, image?: InlineImage) {
+  const accessToken = await getAccessToken(config);
+  await postToGoogle(
+    SEND_URL,
+    { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+    JSON.stringify({ raw: buildMessage(config.from, to, subject, html, image) }),
+  );
+}
+
+// Gửi 1 thư bất kỳ. Chưa cài Gmail thì chỉ ghi ra terminal là đã bỏ qua.
+export async function sendEmail(to: string, subject: string, html: string, image?: InlineImage) {
+  const config = getGmailConfig();
+  if (!config) {
+    console.log(`[Chưa cài gửi email] Bỏ qua thư: ${subject}`);
+    return;
+  }
+  await sendWithGmail(config, to, subject, html, image);
 }
 
 // Nội dung thư theo mục đích gửi mã
@@ -100,13 +151,7 @@ export async function sendVerificationCode(email: string, code: string, purpose:
     </div>`;
 
   try {
-    const accessToken = await getAccessToken(config);
-    const raw = buildMessage(config.from, email, `${code} là mã xác nhận của bạn`, html);
-    await postToGoogle(
-      SEND_URL,
-      { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-      JSON.stringify({ raw }),
-    );
+    await sendWithGmail(config, email, `${code} là mã xác nhận của bạn`, html);
   } catch (err) {
     console.error('Không gửi được email:', err instanceof Error ? err.message : 'không rõ');
     throw new AppError('Chưa gửi được email xác nhận, vui lòng thử lại sau', 503);

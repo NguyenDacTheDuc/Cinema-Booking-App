@@ -8,6 +8,7 @@ import { FilmIcon } from '../components/icons/Icons'
 import { useAuth } from '../hooks/useAuth'
 import { useFetch } from '../hooks/useFetch'
 import type { User } from '../types/auth'
+import { CANCEL_BEFORE_HOURS } from '../utils/bookingStatus'
 
 // Thông tin liên hệ: giống phần chân trang
 const contactInfo = {
@@ -36,7 +37,7 @@ const faqs = [
   },
   {
     question: 'Tôi có thể đổi hoặc hủy vé đã thanh toán không?',
-    answer: 'Vé đã thanh toán không hỗ trợ đổi hoặc hoàn tiền. Vui lòng kiểm tra kỹ suất chiếu và ghế trước khi thanh toán.',
+    answer: `Bạn hủy được vé trong mục Vé của tôi, chậm nhất ${CANCEL_BEFORE_HOURS} giờ trước giờ chiếu, và được hoàn 100% số tiền. Khi hủy, tất cả ghế trong đơn được hủy cùng lúc. Muốn đổi suất hoặc đổi ghế, bạn hủy vé rồi đặt lại.`,
   },
 ]
 

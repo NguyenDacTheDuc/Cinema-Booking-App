@@ -1,7 +1,7 @@
 import { randomInt } from 'crypto';
 import { Prisma } from '@prisma/client';
 import prisma from '../../config/prisma';
-import { SEAT_LOCK_MINUTES, ONLINE_SALES_CUTOFF_MINUTES, PAYMENT_GRACE_MINUTES, PAYMENT_MINUTES } from '../../config/constants';
+import { CANCEL_BEFORE_HOURS, SEAT_LOCK_MINUTES, ONLINE_SALES_CUTOFF_MINUTES, PAYMENT_GRACE_MINUTES, PAYMENT_MINUTES } from '../../config/constants';
 import { AppError } from '../../utils/appError';
 import { JwtPayload } from '../../utils/jwt';
 import { formatDate, formatTime, getShowtimeStartAt } from '../../utils/dateTime';
@@ -84,13 +84,16 @@ export const bookingInclude = {
       confirmedBy: true,
       createdAt: true,
       completedAt: true,
+      refundMethod: true,
+      refundTransactionNo: true,
+      refundedAt: true,
     },
     orderBy: { id: 'asc' },
   },
 } satisfies Prisma.BookingInclude;
 
 // Admin xem tất cả đơn: kèm thêm người đặt
-const adminBookingInclude = {
+export const adminBookingInclude = {
   ...bookingInclude,
   user: { select: { id: true, email: true } },
 } satisfies Prisma.BookingInclude;
@@ -104,6 +107,11 @@ export type BookedSeat = {
   seat: { id: number; rowLabel: string; columnNumber: number; seatType: { id: number; name: string } };
 };
 
+// Hạn cuối để khách hủy vé đã thanh toán
+export function getCancelUntil(showtime: { showDate: Date; startTime: Date }): Date {
+  return new Date(getShowtimeStartAt(showtime.showDate, showtime.startTime).getTime() - CANCEL_BEFORE_HOURS * 60 * MS_PER_MINUTE);
+}
+
 // Trả ngày giờ suất chiếu dạng "YYYY-MM-DD" và "HH:mm" (giống module showtime)
 export function formatBooking<T extends BookingWithRelations>(booking: T) {
   const { seats, expiresAt, ...rest } = booking;
@@ -113,10 +121,14 @@ export function formatBooking<T extends BookingWithRelations>(booking: T) {
       ? Math.max(expiresAt.getTime() - PAYMENT_GRACE_MINUTES * MS_PER_MINUTE - Date.now(), 0)
       : null;
   // Đơn hết hạn hoặc đã hủy thì ghế đã nhả (có thể đã thuộc về người khác): hiện lại ghế lúc tạo đơn
-  const released = booking.status === 'expired' || booking.status === 'cancelled';
+  const released = booking.status !== 'pending' && booking.status !== 'confirmed';
+  // Vé đã thanh toán và chưa dùng: hạn hủy, và bây giờ còn hủy được không (theo đồng hồ server)
+  const cancelUntil = booking.status === 'confirmed' && !booking.checkedInAt ? getCancelUntil(booking.showtime) : null;
   return {
     ...rest,
     payMsLeft,
+    cancelUntil,
+    canCancel: cancelUntil !== null && new Date() <= cancelUntil,
     tickets: released && seats ? (seats as BookedSeat[]) : booking.tickets,
     showtime: {
       ...booking.showtime,
@@ -247,7 +259,7 @@ async function getMissingHoldError(userId: number, showtimeId: number): Promise<
 // Dùng nội bộ: báo cho createBooking biết có ghế bị mất quyền giữ ngay lúc thanh toán
 class HoldLostError extends Error {}
 
-async function findBookingDetail(id: number) {
+export async function findBookingDetail(id: number) {
   const booking = await prisma.booking.findUniqueOrThrow({
     where: { id },
     include: bookingInclude,
@@ -571,7 +583,10 @@ export async function getAllBookings({ page, pageSize, search, status }: Booking
   // % và _ là ký tự đại diện trong LIKE, thêm \ để tìm đúng ký tự người dùng gõ
   const contains = { contains: search.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' as const };
   const where: Prisma.BookingWhereInput = {
-    ...(status && { status }),
+    // Lọc "chờ hoàn tiền": kể cả đơn hết hạn hoặc trả 2 lần mà VNPay đã thu tiền
+    ...(status === 'refund_pending'
+      ? { AND: { OR: [{ status }, { payments: { some: { status: 'refund_required' } } }] } }
+      : status && { status }),
     ...(search && {
       OR: [{ bookingCode: contains }, { user: { email: contains } }, { showtime: { movie: { title: contains } } }],
     }),

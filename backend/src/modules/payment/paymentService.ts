@@ -5,6 +5,7 @@ import prisma from '../../config/prisma';
 import { getCorsOrigins, PAYMENT_GRACE_MINUTES } from '../../config/constants';
 import { AppError } from '../../utils/appError';
 import { buildVnpayUrl, getVnpayConfig, verifyVnpayParams } from '../../utils/vnpay';
+import { sendBookingEmail } from '../booking/bookingEmail';
 import type { BookedSeat } from '../booking/bookingService';
 
 const SUCCESS_CODE = '00';
@@ -49,7 +50,8 @@ export async function createPaymentUrl(userId: number, bookingId: number, req: P
 
   // Mã giao dịch chỉ gồm chữ và số, mỗi lần thanh toán 1 mã khác nhau
   const txnRef = `${booking.bookingCode}T${Date.now()}${randomInt(100, 1000)}`;
-  await prisma.payment.create({ data: { bookingId, txnRef, amount: booking.totalAmount } });
+  const createdAt = new Date(); // hoàn tiền phải gửi lại đúng giờ này cho VNPay
+  await prisma.payment.create({ data: { bookingId, txnRef, amount: booking.totalAmount, createdAt } });
 
   // Thanh toán xong thì về đúng trang web khách đang dùng (máy mình hoặc web thật)
   const origins = getCorsOrigins();
@@ -60,6 +62,7 @@ export async function createPaymentUrl(userId: number, bookingId: number, req: P
     orderInfo: `Thanh toan ve xem phim ${booking.bookingCode}`,
     returnUrl: `${origin && origins.includes(origin) ? origin : origins[0]}/payment/result`,
     ipAddress: req.ip && req.ip.includes('.') ? req.ip.replace('::ffff:', '') : '127.0.0.1',
+    createdAt,
     expiresAt: payUntil,
   });
 }
@@ -120,7 +123,8 @@ async function applyResult(params: Record<string, string>, confirmedBy: 'ipn' | 
   const responseCode = params.vnp_ResponseCode ?? '';
   const paid = responseCode === SUCCESS_CODE && params.vnp_TransactionStatus === SUCCESS_CODE;
 
-  return prisma.$transaction(async (tx) => {
+  let delivered = false;
+  const code = await prisma.$transaction(async (tx): Promise<IpnCode> => {
     // Khóa đơn: 2 kết quả của cùng 1 đơn, hoặc kết quả và việc hủy đơn, phải chạy lần lượt
     await tx.$queryRaw`SELECT "id" FROM "Booking" WHERE "id" = ${payment.bookingId} FOR UPDATE`;
     const booking = await tx.booking.findUniqueOrThrow({
@@ -132,8 +136,9 @@ async function applyResult(params: Record<string, string>, confirmedBy: 'ipn' | 
 
     let status: PaymentStatus = 'failed';
     if (paid) {
-      // Đơn đã được trả bằng giao dịch khác, hoặc ghế đã thuộc về người khác: phải hoàn tiền
-      const delivered = booking.status !== 'confirmed' && (await takeSeats(tx, booking));
+      // Đơn đã được trả bằng giao dịch khác (kể cả đã hủy vé sau đó), hoặc ghế đã thuộc về người khác: phải hoàn tiền
+      const unpaid = booking.status === 'pending' || booking.status === 'expired' || booking.status === 'cancelled';
+      delivered = unpaid && (await takeSeats(tx, booking));
       status = delivered ? 'success' : 'refund_required';
       if (delivered) {
         await tx.booking.update({ where: { id: booking.id }, data: { status: 'confirmed', expiresAt: null } });
@@ -155,6 +160,9 @@ async function applyResult(params: Record<string, string>, confirmedBy: 'ipn' | 
     });
     return '00';
   });
+  // Gửi vé sau khi đã lưu xong, không chờ để trả lời VNPay ngay
+  if (delivered) void sendBookingEmail(payment.bookingId, 'ticket');
+  return code;
 }
 
 // Xung đột với người khác đang giữ cùng ghế (deadlock) thì database hủy 1 bên: thử lại

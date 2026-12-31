@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { CANCEL_BEFORE_HOURS } from '../utils/bookingStatus'
 import LegalPage, { BulletList, NoteBox, legalLinkClass as linkClass, type LegalSection } from '../components/common/LegalPage'
 
 const CONTACT_EMAIL = 'contact@cinemabooking.vn'
@@ -112,7 +113,10 @@ const sections: LegalSection[] = [
     content: (
       <BulletList
         items={[
-          'Vé đã thanh toán không hỗ trợ đổi suất chiếu, đổi ghế, hủy vé hoặc hoàn tiền.',
+          `Quý khách tự hủy vé đã thanh toán trong mục Vé của tôi, chậm nhất ${CANCEL_BEFORE_HOURS} giờ trước giờ chiếu. Ví dụ suất chiếu lúc 20:00 thì hủy được đến 11:00 cùng ngày.`,
+          'Mỗi lần hủy áp dụng cho cả đơn: tất cả ghế và bắp nước trong đơn được hủy cùng lúc, không hủy lẻ từng ghế. Ghế được mở bán lại ngay nên vé đã hủy không khôi phục được.',
+          'Quý khách được hoàn 100% số tiền đã thanh toán, không trừ phí. Rạp xử lý từng yêu cầu và báo qua email khi hoàn xong. Tùy ngân hàng, tiền có thể mất vài ngày làm việc mới về tài khoản.',
+          'Vé đã soát vào rạp hoặc đã quá hạn hủy thì không hoàn tiền. Website chưa hỗ trợ đổi suất chiếu hoặc đổi ghế, quý khách vui lòng hủy vé rồi đặt lại.',
           'Trường hợp đã trả tiền nhưng ghế hết hạn giữ và thuộc về khách khác, quý khách được hoàn lại toàn bộ số tiền.',
           'Quý khách vui lòng kiểm tra kỹ phim, rạp, suất chiếu và ghế ngồi trước khi xác nhận thanh toán.',
           'Trường hợp suất chiếu bị hủy hoặc thay đổi từ phía rạp, chúng tôi sẽ liên hệ qua email hoặc số điện thoại đã đăng ký để hỗ trợ quý khách.',
@@ -188,7 +192,7 @@ function TermsPage() {
     <LegalPage
       title="Điều khoản sử dụng"
       subtitle="Quy định khi sử dụng website và dịch vụ đặt vé trực tuyến của Cinema Booking."
-      lastUpdated="11/10/2026"
+      lastUpdated="31/12/2026"
       intro={intro}
       sections={sections}
     />
