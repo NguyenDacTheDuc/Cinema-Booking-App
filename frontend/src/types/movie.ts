@@ -27,6 +27,7 @@ export interface MovieFilter {
   status?: MovieStatus;
   search?: string;
   genreId?: number;
+  ageRating?: string; // P, K, T13, T16, T18
   includeEnded?: boolean; // true: lấy cả phim đã chiếu (trang quản trị)
 }
 

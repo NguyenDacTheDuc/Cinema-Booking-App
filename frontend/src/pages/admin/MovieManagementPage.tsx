@@ -11,16 +11,8 @@ import { useFetch } from '../../hooks/useFetch'
 import { usePagination } from '../../hooks/usePagination'
 import type { AdminGenre } from '../../types/genre'
 import type { Movie, MovieInput, MovieStatus } from '../../types/movie'
+import { AGE_RATINGS } from '../../utils/ageRating'
 import { formatDate } from '../../utils/format'
-
-// Phân loại độ tuổi phim chiếu rạp ở Việt Nam
-const AGE_RATINGS = [
-  { value: 'P', label: 'P - Mọi lứa tuổi' },
-  { value: 'K', label: 'K - Dưới 13 tuổi cần người lớn đi kèm' },
-  { value: 'T13', label: 'T13 - Từ 13 tuổi trở lên' },
-  { value: 'T16', label: 'T16 - Từ 16 tuổi trở lên' },
-  { value: 'T18', label: 'T18 - Từ 18 tuổi trở lên' },
-]
 
 // ======================= Ô chọn nhiều thể loại =======================
 

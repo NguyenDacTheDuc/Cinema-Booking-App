@@ -47,3 +47,40 @@ export async function updateSeat(id: number, input: UpdateSeatInput) {
     throw err;
   }
 }
+
+// Admin: xóa 1 ghế. Ghế đã từng có người đặt (kể cả suất đã chiếu xong) thì không bao giờ xóa được,
+// vì vé cũ của khách còn cần thông tin ghế. Ghế đang có người giữ thì phải chờ.
+export async function deleteSeat(id: number) {
+  try {
+    await prisma.$transaction(async (tx) => {
+      // Mỗi suất chiếu sinh sẵn 1 vé cho từng ghế, nên xóa các vé còn trống (hoặc hết hạn giữ) trước.
+      // Khách giữ ghế đúng lúc này thì một bên phải chờ bên kia: hoặc vé đã bị giữ nên không xóa,
+      // hoặc vé đã mất nên khách không giữ được.
+      await tx.ticket.deleteMany({
+        where: { seatId: id, OR: [{ status: 'available' }, { status: 'locked', lockedUntil: { lte: new Date() } }] },
+      });
+
+      // Còn vé nghĩa là có người đặt hoặc đang giữ: báo lỗi, các vé vừa xóa được khôi phục (rollback)
+      const remaining = await tx.ticket.findMany({ where: { seatId: id }, select: { status: true } });
+      if (remaining.some((ticket) => ticket.status === 'booked')) {
+        throw new AppError('Ghế này đã có người đặt', 409);
+      }
+      if (remaining.length > 0) {
+        throw new AppError('Ghế đang có người giữ, thử lại sau', 409);
+      }
+
+      await tx.seat.delete({ where: { id } });
+    });
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError) {
+      if (err.code === 'P2025') {
+        throw new AppError('Không tìm thấy ghế', 404);
+      }
+      // P2003: suất chiếu mới vừa được tạo xen vào; P2034: xung đột ghi với khách đang giữ ghế
+      if (err.code === 'P2003' || err.code === 'P2034') {
+        throw new AppError('Ghế đang được sử dụng, thử lại sau', 409);
+      }
+    }
+    throw err;
+  }
+}

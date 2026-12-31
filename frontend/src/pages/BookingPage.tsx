@@ -10,6 +10,7 @@ import NoticeModal from '../components/common/NoticeModal'
 import { useAuth } from '../hooks/useAuth'
 import { useFetch } from '../hooks/useFetch'
 import type { SeatMapItem } from '../types/booking'
+import { toSeatSlots } from '../utils/seatSlots'
 import { formatMoney } from '../utils/format'
 
 const MAX_SEATS = 8
@@ -229,7 +230,9 @@ function BookingPage() {
                 {seatRows.map((row) => (
                   <div key={row.label} className="flex items-center gap-2">
                     <span className="w-20 shrink-0 whitespace-nowrap font-semibold text-navy/60">Hàng {row.label}</span>
-                    {row.seats.map((seat) => {
+                    {toSeatSlots(row.seats).map((seat, index) => {
+                      // Chỗ ghế đã bị xóa: chừa trống như lối đi
+                      if (!seat) return <span key={`empty-${index}`} className="w-11 shrink-0" aria-hidden="true" />
                       const isMine = mySeatIds.includes(seat.id)
                       const unavailable = !isMine && seat.status !== 'available'
                       return (

@@ -4,11 +4,11 @@ import { sendSuccess } from '../../utils/apiResponse';
 import { parseId } from '../../utils/parseId';
 import { AppError } from '../../utils/appError';
 
-// GET /movies?status=&search=&genreId=&includeEnded=
+// GET /movies?status=&search=&genreId=&ageRating=&includeEnded=
 // Query không đi qua middleware validate (req.query trong Express 5 là chỉ đọc),
 // nên đọc và kiểm tra đơn giản ngay tại đây
 export async function getMovies(req: Request, res: Response) {
-  const { status, search, genreId, includeEnded } = req.query;
+  const { status, search, genreId, ageRating, includeEnded } = req.query;
   const filter: movieService.MovieFilter = {};
 
   if (status !== undefined) {
@@ -29,6 +29,10 @@ export async function getMovies(req: Request, res: Response) {
 
   if (genreId !== undefined) {
     filter.genreId = parseId(typeof genreId === 'string' ? genreId : undefined);
+  }
+
+  if (typeof ageRating === 'string' && ageRating !== '') {
+    filter.ageRating = ageRating;
   }
 
   const movies = await movieService.getMovies(filter);

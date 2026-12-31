@@ -14,3 +14,9 @@ export async function updateSeat(req: Request, res: Response) {
   const seat = await seatService.updateSeat(id, req.body);
   sendSuccess(res, seat);
 }
+
+export async function deleteSeat(req: Request, res: Response) {
+  const id = parseId(req.params.id);
+  await seatService.deleteSeat(id);
+  sendSuccess(res, { message: 'Xóa ghế thành công' });
+}

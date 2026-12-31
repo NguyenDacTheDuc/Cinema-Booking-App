@@ -1,6 +1,8 @@
 import { useSearchParams } from 'react-router'
+import { getGenres } from '../api/genreApi'
 import { getMovies } from '../api/movieApi'
 import HeroCarousel from '../components/home/HeroCarousel'
+import MovieFilterBar from '../components/movie/MovieFilterBar'
 import MovieSection from '../components/movie/MovieSection'
 import { useFetch } from '../hooks/useFetch'
 
@@ -8,20 +10,50 @@ import { useFetch } from '../hooks/useFetch'
 const BANNER_SIZE = 4
 
 function HomePage() {
-  const [searchParams] = useSearchParams()
+  // Từ khóa và bộ lọc nằm trên URL (?search=...&genre=1&age=T13) để tải lại, bấm Back hay gửi link vẫn giữ nguyên
+  const [searchParams, setSearchParams] = useSearchParams()
   const search = searchParams.get('search')?.trim() ?? ''
+  const genreId = searchParams.get('genre') ?? ''
+  const ageRating = searchParams.get('age') ?? ''
+  const isFiltering = Boolean(search || genreId || ageRating)
 
   const nowShowing = useFetch(() => getMovies({ status: 'now_showing' }), [])
   const comingSoon = useFetch(() => getMovies({ status: 'coming_soon' }), [])
-  // Chỉ gọi API tìm kiếm khi trên URL có ?search=...
-  const searchResult = useFetch(() => (search ? getMovies({ search }) : Promise.resolve(null)), [search])
+  const { data: genres } = useFetch(() => getGenres(), [])
+  // Chỉ gọi API khi đang tìm kiếm hoặc lọc
+  const searchResult = useFetch(
+    () =>
+      isFiltering
+        ? getMovies({
+            ...(search && { search }),
+            ...(genreId && { genreId: Number(genreId) }),
+            ...(ageRating && { ageRating }),
+          })
+        : Promise.resolve(null),
+    [search, genreId, ageRating],
+  )
 
-  // Đang tìm kiếm: chỉ hiện kết quả
-  if (search) {
+  function handleFilterChange(newGenreId: string, newAgeRating: string) {
+    setSearchParams({
+      ...(search && { search }),
+      ...(newGenreId && { genre: newGenreId }),
+      ...(newAgeRating && { age: newAgeRating }),
+    })
+    // Banner ẩn hoặc hiện lại làm trang đổi chiều cao, cuộn lên đầu để thấy kết quả
+    window.scrollTo(0, 0)
+  }
+
+  const filterBar = (
+    <MovieFilterBar genres={genres ?? []} genreId={genreId} ageRating={ageRating} onChange={handleFilterChange} />
+  )
+
+  // Đang tìm kiếm hoặc lọc: chỉ hiện kết quả
+  if (isFiltering) {
     return (
       <div className="mx-auto max-w-7xl px-4">
+        {filterBar}
         <MovieSection
-          title={`Kết quả tìm kiếm: "${search}"`}
+          title={search ? `Kết quả tìm kiếm: "${search}"` : 'Kết quả lọc phim'}
           movies={searchResult.data}
           loading={searchResult.loading}
           error={searchResult.error}
@@ -55,6 +87,7 @@ function HomePage() {
       )}
 
       <div className="mx-auto max-w-7xl px-4">
+        {filterBar}
         <MovieSection
           title="Phim đang chiếu"
           movies={nowShowing.data}

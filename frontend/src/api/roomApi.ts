@@ -37,3 +37,8 @@ export async function changeSeatType(seatId: number, seatTypeId: number): Promis
   const res = await axiosClient.put<ApiResponse<Seat>>(`/seats/${seatId}`, { seatTypeId });
   return res.data.data;
 }
+
+// Admin: xóa 1 ghế. Backend từ chối nếu ghế đã có người đặt hoặc đang có người giữ
+export async function deleteSeat(seatId: number): Promise<void> {
+  await axiosClient.delete(`/seats/${seatId}`);
+}

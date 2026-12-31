@@ -1,6 +1,13 @@
 import axiosClient from './axiosClient';
 import type { ApiResponse } from '../types/api';
 import type { AdminGenre, CreateGenreInput, UpdateGenreInput } from '../types/genre';
+import type { Genre } from '../types/movie';
+
+// Khách hàng: các thể loại đang dùng
+export async function getGenres(): Promise<Genre[]> {
+  const res = await axiosClient.get<ApiResponse<Genre[]>>('/genres');
+  return res.data.data;
+}
 
 // Admin: tất cả thể loại, kể cả đang ngừng dùng
 export async function getAllGenres(): Promise<AdminGenre[]> {

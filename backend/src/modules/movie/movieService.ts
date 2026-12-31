@@ -19,6 +19,7 @@ export interface MovieFilter {
   status?: MovieStatus;
   search?: string;
   genreId?: number;
+  ageRating?: string;
   // true: lấy cả phim đã chiếu (trang quản trị). Mặc định chỉ lấy đang chiếu và sắp chiếu
   includeEnded?: boolean;
 }
@@ -72,6 +73,7 @@ export async function getMovies(filter: MovieFilter) {
     where.status = { not: 'ended' };
   }
   if (filter.genreId !== undefined) where.genres = { some: { genreId: filter.genreId } };
+  if (filter.ageRating !== undefined) where.ageRating = filter.ageRating;
 
   const movies = await prisma.movie.findMany({
     where,

@@ -2,10 +2,12 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { getErrorMessage } from '../../api/axiosClient'
 import { getAllCinemas } from '../../api/cinemaApi'
-import { changeSeatType, getRoomsByCinema, getSeatsByRoom } from '../../api/roomApi'
+import { changeSeatType, deleteSeat, getRoomsByCinema, getSeatsByRoom } from '../../api/roomApi'
 import { getSeatTypes } from '../../api/seatTypeApi'
+import NoticeModal from '../../components/common/NoticeModal'
 import { useFetch } from '../../hooks/useFetch'
 import type { Seat } from '../../types/cinema'
+import { toSeatSlots } from '../../utils/seatSlots'
 
 // Màu cho từng loại ghế, theo thứ tự trong danh sách loại ghế (loại mặc định "thường" đứng đầu)
 const SEAT_COLORS = [
@@ -22,7 +24,7 @@ function formatMoney(value: number | string) {
   return `${Number(value).toLocaleString('vi-VN')} ₫`
 }
 
-// Admin: xem sơ đồ ghế của 1 phòng và đổi loại ghế.
+// Admin: xem sơ đồ ghế của 1 phòng, đổi loại ghế hoặc xóa từng ghế.
 // Chọn loại ghế ở trên, rồi bấm vào từng ghế (hoặc tên hàng để đổi cả hàng).
 function RoomSeatsPage() {
   const params = useParams()
@@ -42,12 +44,17 @@ function RoomSeatsPage() {
   const [selectedTypeId, setSelectedTypeId] = useState<number | null>(null)
   const activeTypeId = selectedTypeId ?? seatTypes?.[0]?.id ?? null
 
+  // Đang ở chế độ xóa: bấm vào ghế là xóa ghế đó thay vì đổi loại
+  const [deleteMode, setDeleteMode] = useState(false)
+  const [deletedIds, setDeletedIds] = useState<number[]>([])
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+
   // Ghế vừa đổi loại: lưu lại để cập nhật sơ đồ ngay, không phải tải lại cả phòng
   const [changed, setChanged] = useState<Record<number, Seat>>({})
   const [savingIds, setSavingIds] = useState<number[]>([])
   const [actionError, setActionError] = useState<string | null>(null)
 
-  const allSeats = (seats ?? []).map((seat) => changed[seat.id] ?? seat)
+  const allSeats = (seats ?? []).filter((seat) => !deletedIds.includes(seat.id)).map((seat) => changed[seat.id] ?? seat)
 
   // Gom ghế theo hàng: { A: [...], B: [...] } (backend đã sắp theo hàng rồi theo số ghế)
   const seatRows: { label: string; seats: Seat[] }[] = []
@@ -85,6 +92,20 @@ function RoomSeatsPage() {
     }
   }
 
+  async function handleDeleteSeat(seat: Seat) {
+    if (!window.confirm(`Xóa ghế ${seat.rowLabel}${seat.columnNumber}? Ghế đã xóa không thêm lại được.`)) return
+
+    setSavingIds((prev) => [...prev, seat.id])
+    try {
+      await deleteSeat(seat.id)
+      setDeletedIds((prev) => [...prev, seat.id])
+    } catch (err) {
+      setDeleteError(getErrorMessage(err))
+    } finally {
+      setSavingIds((prev) => prev.filter((id) => id !== seat.id))
+    }
+  }
+
   return (
     <div>
       {/* Đường dẫn quay lại */}
@@ -101,19 +122,24 @@ function RoomSeatsPage() {
 
       <h1 className="mt-2 text-3xl font-bold">Sơ đồ ghế{room && ` - ${room.name}`}</h1>
       <p className="mt-2 text-lg text-navy/70">
-        Chọn loại ghế bên dưới, rồi bấm vào ghế để đổi. Bấm vào tên hàng (Hàng A, Hàng B...) để đổi cả hàng.
+        {deleteMode
+          ? 'Bấm vào ghế để xóa. Không xóa được ghế đã có người đặt hoặc đang có người giữ.'
+          : 'Chọn loại ghế bên dưới, rồi bấm vào ghế để đổi. Bấm vào tên hàng (Hàng A, Hàng B...) để đổi cả hàng.'}
       </p>
 
       {/* Chọn loại ghế để tô, kèm số ghế hiện có của mỗi loại */}
       <div className="mt-6 flex flex-wrap gap-3">
         {(seatTypes ?? []).map((type) => {
-          const isActive = type.id === activeTypeId
+          const isActive = !deleteMode && type.id === activeTypeId
           const count = allSeats.filter((seat) => seat.seatTypeId === type.id).length
           return (
             <button
               key={type.id}
               type="button"
-              onClick={() => setSelectedTypeId(type.id)}
+              onClick={() => {
+                setSelectedTypeId(type.id)
+                setDeleteMode(false)
+              }}
               className={`flex items-center gap-3 rounded border-2 bg-white px-4 py-2 text-left transition ${
                 isActive ? 'border-title shadow' : 'border-transparent hover:border-gray-300'
               }`}
@@ -128,6 +154,16 @@ function RoomSeatsPage() {
             </button>
           )
         })}
+        <button
+          type="button"
+          onClick={() => setDeleteMode(true)}
+          aria-pressed={deleteMode}
+          className={`rounded border-2 bg-white px-5 py-2 font-semibold text-red-600 transition ${
+            deleteMode ? 'border-red-500 shadow' : 'border-transparent hover:border-gray-300'
+          }`}
+        >
+          Xóa ghế
+        </button>
       </div>
 
       {actionError && <p className="mt-4 rounded bg-red-50 px-4 py-3 text-red-600">{actionError}</p>}
@@ -151,26 +187,32 @@ function RoomSeatsPage() {
                   <button
                     type="button"
                     onClick={() => applySeatType(row.seats)}
+                    disabled={deleteMode}
                     title={`Đổi cả hàng ${row.label}`}
-                    className="w-20 shrink-0 whitespace-nowrap rounded py-1 text-left font-semibold text-navy/60 hover:bg-cream hover:text-navy"
+                    className="w-20 shrink-0 whitespace-nowrap rounded py-1 text-left font-semibold text-navy/60 enabled:hover:bg-cream enabled:hover:text-navy"
                   >
                     Hàng {row.label}
                   </button>
-                  {row.seats.map((seat) => (
-                    <button
-                      key={seat.id}
-                      type="button"
-                      onClick={() => applySeatType([seat])}
-                      disabled={savingIds.includes(seat.id)}
-                      title={`Ghế ${seat.rowLabel}${seat.columnNumber} - ${seat.seatType.name}`}
-                      className={`h-9 w-11 shrink-0 rounded-t-lg text-xs font-semibold transition hover:ring-2 hover:ring-title disabled:animate-pulse ${getColor(
-                        seat.seatTypeId,
-                      )}`}
-                    >
-                      {seat.rowLabel}
-                      {seat.columnNumber}
-                    </button>
-                  ))}
+                  {toSeatSlots(row.seats).map((seat, index) =>
+                    seat ? (
+                      <button
+                        key={seat.id}
+                        type="button"
+                        onClick={() => (deleteMode ? handleDeleteSeat(seat) : applySeatType([seat]))}
+                        disabled={savingIds.includes(seat.id)}
+                        title={`Ghế ${seat.rowLabel}${seat.columnNumber} - ${seat.seatType.name}`}
+                        className={`h-9 w-11 shrink-0 rounded-t-lg text-xs font-semibold transition hover:ring-2 disabled:animate-pulse ${
+                          deleteMode ? 'hover:ring-red-500' : 'hover:ring-title'
+                        } ${getColor(seat.seatTypeId)}`}
+                      >
+                        {seat.rowLabel}
+                        {seat.columnNumber}
+                      </button>
+                    ) : (
+                      // Chỗ ghế đã bị xóa: chừa trống như lối đi
+                      <span key={`empty-${index}`} className="w-11 shrink-0" aria-hidden="true" />
+                    ),
+                  )}
                   {/* Khoảng trống bên phải bằng đúng cột "Hàng A" bên trái, để dãy ghế nằm giữa, thẳng với màn hình */}
                   <span className="w-20 shrink-0" aria-hidden="true" />
                 </div>
@@ -179,6 +221,10 @@ function RoomSeatsPage() {
           </div>
         )}
       </div>
+
+      {deleteError && (
+        <NoticeModal title="Không xóa được ghế" message={deleteError} onClose={() => setDeleteError(null)} />
+      )}
     </div>
   )
 }
