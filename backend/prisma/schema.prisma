@@ -24,7 +24,7 @@ enum EntityStatus {
 enum MovieStatus {
   coming_soon
   now_showing
-  ended 
+  ended
 }
 
 enum ShowtimeStatus {
@@ -52,10 +52,10 @@ model SeatType {
 }
 
 model Seat {
-  id           Int @id @default(autoincrement())
+  id           Int     @id @default(autoincrement())
   seatTypeId   Int
   roomId       Int
-  rowLabel     String @db.VarChar(5) // A, B, C...
+  rowLabel     String  @db.VarChar(5) // A, B, C...
   columnNumber Int
   isRemoved    Boolean @default(false) // admin đã xóa (X): khách không thấy, admin khôi phục được
 
@@ -105,8 +105,9 @@ model Movie {
 
   genres    MovieGenre[]
   showtimes Showtime[]
+  ratings   Rating[]
 
-  @@index([status])   // lọc nhanh phim đang chiếu / sắp chiếu
+  @@index([status]) // lọc nhanh phim đang chiếu / sắp chiếu
 }
 
 model Genre {
@@ -145,14 +146,14 @@ model Showtime {
 }
 
 model Ticket {
-  id               Int          @id @default(autoincrement())
-  showtimeId       Int
-  seatId           Int
-  bookingId        Int?         // nullable - chỉ có giá trị sau khi confirm
-  lockedByUserId   Int?         // nullable - ai đang giữ ghế lúc locked
-  status           TicketStatus @default(available)
-  lockedUntil      DateTime?
-  priceAtBooking   Decimal?     @db.Decimal(10, 2)
+  id             Int          @id @default(autoincrement())
+  showtimeId     Int
+  seatId         Int
+  bookingId      Int? // nullable - chỉ có giá trị sau khi confirm
+  lockedByUserId Int? // nullable - ai đang giữ ghế lúc locked
+  status         TicketStatus @default(available)
+  lockedUntil    DateTime?
+  priceAtBooking Decimal?     @db.Decimal(10, 2)
 
   showtime     Showtime @relation(fields: [showtimeId], references: [id], onDelete: NoAction)
   seat         Seat     @relation(fields: [seatId], references: [id], onDelete: NoAction)
@@ -168,12 +169,61 @@ model Booking {
   userId      Int
   showtimeId  Int
   createdAt   DateTime      @default(now())
-  totalAmount Decimal       @db.Decimal(10, 2)
+  totalAmount Decimal       @db.Decimal(10, 2) // tiền vé + tiền bắp nước
+  foodAmount  Decimal       @default(0) @db.Decimal(10, 2) // riêng tiền bắp nước
   status      BookingStatus @default(pending)
 
-  user     User     @relation(fields: [userId], references: [id], onDelete: NoAction)
-  showtime Showtime @relation(fields: [showtimeId], references: [id], onDelete: NoAction)
+  user     User          @relation(fields: [userId], references: [id], onDelete: NoAction)
+  showtime Showtime      @relation(fields: [showtimeId], references: [id], onDelete: NoAction)
   tickets  Ticket[]
+  foods    BookingFood[]
+}
+
+enum FoodCategory {
+  combo
+  popcorn
+  drink
+  snack
+  meal
+}
+
+// Món trong thực đơn bắp nước
+model Food {
+  id          Int          @id @default(autoincrement())
+  name        String       @unique @db.Citext
+  category    FoodCategory
+  description String?      @db.VarChar(300)
+  price       Decimal      @db.Decimal(10, 2)
+  imageUrl    String?      @db.VarChar(500)
+  status      EntityStatus @default(active) // inactive: ngừng bán
+
+  bookings BookingFood[]
+}
+
+// Món mua kèm trong 1 đơn đặt vé
+model BookingFood {
+  bookingId      Int
+  foodId         Int
+  quantity       Int
+  priceAtBooking Decimal @db.Decimal(10, 2) // giá 1 phần, chốt lúc mua
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: NoAction)
+  food    Food    @relation(fields: [foodId], references: [id], onDelete: NoAction)
+
+  @@id([bookingId, foodId])
+}
+
+// Đánh giá phim bằng số sao, mỗi người 1 đánh giá cho mỗi phim
+model Rating {
+  userId  Int
+  movieId Int
+  stars   Int // 1 -> 5
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: NoAction)
+  movie Movie @relation(fields: [movieId], references: [id], onDelete: NoAction)
+
+  @@id([userId, movieId])
+  @@index([movieId])
 }
 
 // Đăng ký bằng tay đang chờ nhập mã 6 số, đúng mã mới tạo User
@@ -213,20 +263,21 @@ model PasswordReset {
 }
 
 model User {
-  id           Int        @id @default(autoincrement())
-  avatar       String?    @db.Text // ảnh đã thu nhỏ dạng "data:image/jpeg;base64,...", null: chưa có ảnh
-  gender       String?    @db.VarChar(10)
-  dateOfBirth  DateTime   @db.Date
-  fullName     String     @db.VarChar(100)
-  phone        String     @db.VarChar(20)
-  email        String     @unique @db.Citext
-  passwordHash String?    @db.VarChar(255) // null: tài khoản tạo bằng Google, chưa có mật khẩu
-  googleId     String?    @unique @db.VarChar(255) // mã tài khoản Google đã liên kết
-  tokenVersion Int        @default(0) // tăng khi đổi mật khẩu để các token cũ hết dùng được
-  role         UserRole   @default(customer)
+  id           Int          @id @default(autoincrement())
+  avatar       String?      @db.Text // ảnh đã thu nhỏ dạng "data:image/jpeg;base64,...", null: chưa có ảnh
+  gender       String?      @db.VarChar(10)
+  dateOfBirth  DateTime     @db.Date
+  fullName     String       @db.VarChar(100)
+  phone        String       @db.VarChar(20)
+  email        String       @unique @db.Citext
+  passwordHash String?      @db.VarChar(255) // null: tài khoản tạo bằng Google, chưa có mật khẩu
+  googleId     String?      @unique @db.VarChar(255) // mã tài khoản Google đã liên kết
+  tokenVersion Int          @default(0) // tăng khi đổi mật khẩu để các token cũ hết dùng được
+  role         UserRole     @default(customer)
   status       EntityStatus @default(active)
 
-  bookings      Booking[]
-  lockedTickets Ticket[]  @relation("SeatLockedBy")
+  bookings       Booking[]
+  lockedTickets  Ticket[]        @relation("SeatLockedBy")
   passwordResets PasswordReset[]
+  ratings        Rating[]
 }

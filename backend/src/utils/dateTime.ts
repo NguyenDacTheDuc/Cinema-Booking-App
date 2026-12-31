@@ -29,3 +29,10 @@ export function getShowtimeStartAt(showDate: Date, startTime: Date): Date {
   const startMinutes = timeDateToMinutes(startTime);
   return new Date(showDate.getTime() + startMinutes * 60 * 1000 - VIETNAM_OFFSET_MS);
 }
+
+// Mốc thời gian thực lúc suất chiếu kết thúc, tính cả suất kết thúc sau nửa đêm
+export function getShowtimeEndAt(showtime: { showDate: Date; startTime: Date; endTime: Date }): Date {
+  let durationMinutes = timeDateToMinutes(showtime.endTime) - timeDateToMinutes(showtime.startTime);
+  if (durationMinutes <= 0) durationMinutes += 24 * 60;
+  return new Date(getShowtimeStartAt(showtime.showDate, showtime.startTime).getTime() + durationMinutes * 60 * 1000);
+}

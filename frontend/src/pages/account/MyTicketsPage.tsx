@@ -1,7 +1,11 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { getErrorMessage } from '../../api/axiosClient'
 import { getMyBookings } from '../../api/bookingApi'
+import { getMyRatings, rateMovie } from '../../api/movieApi'
+import NoticeModal from '../../components/common/NoticeModal'
 import Pagination from '../../components/common/Pagination'
+import RatingStars from '../../components/movie/RatingStars'
 import { useFetch } from '../../hooks/useFetch'
 import { usePagination } from '../../hooks/usePagination'
 import type { Booking, BookingStatus } from '../../types/booking'
@@ -33,13 +37,21 @@ function getStartTime(booking: Booking) {
   return new Date(`${showDate}T${startTime}:00+07:00`).getTime()
 }
 
-function TicketCard({ booking, watched }: { booking: Booking; watched: boolean }) {
+interface TicketCardProps {
+  booking: Booking
+  watched: boolean
+  stars: number // số sao mình đã chấm cho phim này, 0 là chưa chấm
+  rating: boolean // đang gửi đánh giá
+  onRate: (movieId: number, stars: number) => void
+}
+
+function TicketCard({ booking, watched, stars, rating, onRate }: TicketCardProps) {
   const { showtime } = booking
   const status = statusStyles[booking.status]
   const seats = booking.tickets.map((ticket) => `${ticket.seat.rowLabel}${ticket.seat.columnNumber}`).join(', ')
 
   return (
-    <article className={`flex gap-4 rounded-lg bg-white p-4 shadow-sm sm:gap-6 sm:p-5 ${watched ? 'opacity-75' : ''}`}>
+    <article className="flex gap-4 rounded-lg bg-white p-4 shadow-sm sm:gap-6 sm:p-5">
       {showtime.movie.posterUrl ? (
         <img
           src={showtime.movie.posterUrl}
@@ -93,7 +105,21 @@ function TicketCard({ booking, watched }: { booking: Booking; watched: boolean }
             <dt className="text-sm text-navy/60">Tổng tiền</dt>
             <dd className="font-semibold">{formatMoney(booking.totalAmount)}</dd>
           </div>
+          {booking.foods.length > 0 && (
+            <div className="sm:col-span-2">
+              <dt className="text-sm text-navy/60">Bắp nước</dt>
+              <dd className="font-semibold">{booking.foods.map((item) => `${item.food.name} x ${item.quantity}`).join(', ')}</dd>
+            </div>
+          )}
         </dl>
+
+        {/* Suất chiếu đã kết thúc mới được đánh giá, backend cũng kiểm tra lại */}
+        {watched && booking.status === 'confirmed' && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="text-sm text-navy/60">{stars > 0 ? 'Đánh giá của bạn' : 'Đánh giá phim'}</span>
+            <RatingStars value={stars} disabled={rating} onRate={(value) => onRate(showtime.movie.id, value)} />
+          </div>
+        )}
 
         <div className="mt-auto flex flex-wrap items-end justify-between gap-3 pt-3">
           <p className="text-sm text-navy/60">{showtime.room.cinema.address}</p>
@@ -111,6 +137,11 @@ function TicketCard({ booking, watched }: { booking: Booking; watched: boolean }
 
 function MyTicketsPage() {
   const { data: bookings, loading, error } = useFetch(() => getMyBookings(), [])
+  const { data: myRatings } = useFetch(() => getMyRatings(), [])
+  // Đánh giá vừa chấm, hiện ngay mà không phải tải lại: id phim -> số sao
+  const [changedStars, setChangedStars] = useState<Record<number, number>>({})
+  const [ratingMovieId, setRatingMovieId] = useState<number | null>(null)
+  const [ratingError, setRatingError] = useState<string | null>(null)
   const [tab, setTab] = useState<Tab>('upcoming')
   // Mốc thời gian lúc mở trang, dùng để chia nhóm
   const [now] = useState(() => Date.now())
@@ -130,6 +161,23 @@ function MyTicketsPage() {
   function handlePageChange(page: number) {
     pagination.onChange(page)
     window.scrollTo({ top: 0 })
+  }
+
+  function getStars(movieId: number) {
+    return changedStars[movieId] ?? myRatings?.find((item) => item.movieId === movieId)?.stars ?? 0
+  }
+
+  async function handleRate(movieId: number, stars: number) {
+    setRatingError(null)
+    setRatingMovieId(movieId)
+    try {
+      const saved = await rateMovie(movieId, stars)
+      setChangedStars((prev) => ({ ...prev, [saved.movieId]: saved.stars }))
+    } catch (err) {
+      setRatingError(getErrorMessage(err))
+    } finally {
+      setRatingMovieId(null)
+    }
   }
 
   return (
@@ -176,11 +224,22 @@ function MyTicketsPage() {
         )}
 
         {pageRows.map((booking) => (
-          <TicketCard key={booking.id} booking={booking} watched={tab === 'watched'} />
+          <TicketCard
+            key={booking.id}
+            booking={booking}
+            watched={tab === 'watched'}
+            stars={getStars(booking.showtime.movie.id)}
+            rating={ratingMovieId === booking.showtime.movie.id}
+            onRate={handleRate}
+          />
         ))}
       </div>
 
       <Pagination {...pagination} onChange={handlePageChange} />
+
+      {ratingError && (
+        <NoticeModal title="Không đánh giá được" message={ratingError} onClose={() => setRatingError(null)} />
+      )}
     </div>
   )
 }

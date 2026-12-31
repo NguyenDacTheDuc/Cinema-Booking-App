@@ -17,5 +17,9 @@ export const createMovieSchema = z.object({
 
 export const updateMovieSchema = createMovieSchema.partial();
 
+export const rateMovieSchema = z.object({
+  stars: z.int('Số sao phải là số nguyên').min(1, 'Số sao từ 1 đến 5').max(5, 'Số sao từ 1 đến 5'),
+});
+
 export type CreateMovieInput = z.infer<typeof createMovieSchema>;
 export type UpdateMovieInput = z.infer<typeof updateMovieSchema>;

@@ -3,13 +3,17 @@ import { QRCodeSVG } from 'qrcode.react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { getErrorMessage } from '../api/axiosClient'
 import { createBooking, getSeatMap } from '../api/bookingApi'
+import { getFoods } from '../api/foodApi'
 import { getShowtimeById } from '../api/showtimeApi'
 import BookingSteps from '../components/booking/BookingSteps'
 import ShowtimeHero from '../components/booking/ShowtimeHero'
 import NoticeModal from '../components/common/NoticeModal'
+import FoodMenu from '../components/food/FoodMenu'
+import QuantityStepper from '../components/food/QuantityStepper'
 import { useAuth } from '../hooks/useAuth'
 import { useFetch } from '../hooks/useFetch'
 import { formatMoney } from '../utils/format'
+import { getHoldSecondsLeft } from '../utils/seatHold'
 
 // Thời gian chờ giả lập lúc "cổng thanh toán" xử lý
 const PROCESSING_MS = 1500
@@ -231,6 +235,11 @@ function CheckoutPage() {
   const [reloadKey, setReloadKey] = useState(0)
   const { data: seats, error: seatError } = useFetch(() => getSeatMap(showtimeId), [showtimeId, reloadKey])
 
+  // Bắp nước mua kèm: id món -> số lượng
+  const { data: foods, error: foodError } = useFetch(() => getFoods(), [reloadKey])
+  const [quantities, setQuantities] = useState<Record<number, number>>({})
+  const selectedFoods = (foods ?? []).filter((food) => (quantities[food.id] ?? 0) > 0)
+
   const [method, setMethod] = useState<PaymentMethod>('wallet')
   const [agreed, setAgreed] = useState(false)
   const [paying, setPaying] = useState(false)
@@ -247,9 +256,11 @@ function CheckoutPage() {
 
   const mySeats = (seats ?? []).filter((seat) => seat.isMine)
   const lockedUntil = mySeats[0]?.lockedUntil ?? null
-  const secondsLeft = lockedUntil ? Math.max(0, Math.floor((new Date(lockedUntil).getTime() - now) / 1000)) : 0
+  const secondsLeft = lockedUntil ? getHoldSecondsLeft(lockedUntil, now) : 0
   const holdActive = mySeats.length > 0 && secondsLeft > 0
-  const totalAmount = mySeats.reduce((sum, seat) => sum + Number(seat.seatType.price), 0)
+  const totalAmount =
+    mySeats.reduce((sum, seat) => sum + Number(seat.seatType.price), 0) +
+    selectedFoods.reduce((sum, food) => sum + Number(food.price) * quantities[food.id], 0)
   const selectedMethod = paymentMethods.find((item) => item.value === method) ?? paymentMethods[0]
 
   // Gom ghế theo loại ghế để hiện từng dòng trong phần tóm tắt: "Ghế VIP x 2"
@@ -283,7 +294,13 @@ function CheckoutPage() {
     setPaying(true)
     try {
       // Chạy song song: gọi API tạo đơn và chờ giả lập cổng thanh toán
-      const [booking] = await Promise.all([createBooking(showtimeId), wait(PROCESSING_MS)])
+      const [booking] = await Promise.all([
+        createBooking(
+          showtimeId,
+          selectedFoods.map((food) => ({ foodId: food.id, quantity: quantities[food.id] })),
+        ),
+        wait(PROCESSING_MS),
+      ])
       // replace: bấm Back từ trang vé không quay lại trang thanh toán nữa
       navigate(`/tickets/${booking.id}`, { replace: true, state: { justBooked: true } })
     } catch (err) {
@@ -374,6 +391,24 @@ function CheckoutPage() {
                 </div>
               </Card>
 
+              {/* Bắp nước mua kèm, không bắt buộc */}
+              <Card title="Bắp nước (không bắt buộc)">
+                {!foods && !foodError && <p className="text-navy/60">Đang tải thực đơn...</p>}
+                {foodError && !foods && <p className="text-red-600">{foodError}</p>}
+                {foods && (
+                  <FoodMenu
+                    foods={foods}
+                    renderAction={(food) => (
+                      <QuantityStepper
+                        name={food.name}
+                        quantity={quantities[food.id] ?? 0}
+                        onChange={(quantity) => setQuantities((prev) => ({ ...prev, [food.id]: quantity }))}
+                      />
+                    )}
+                  />
+                )}
+              </Card>
+
               {/* Thông tin người đặt, lấy từ tài khoản đang đăng nhập */}
               {user && (
                 <Card title="Thông tin khách hàng">
@@ -458,6 +493,16 @@ function CheckoutPage() {
                     <span className="font-semibold">{formatMoney(group.subtotal)}</span>
                   </li>
                 ))}
+                {selectedFoods.map((food) => (
+                  <li key={`food-${food.id}`} className="flex justify-between gap-4">
+                    <span className="text-navy/80">
+                      {food.name} x {quantities[food.id]}
+                    </span>
+                    <span className="whitespace-nowrap font-semibold">
+                      {formatMoney(Number(food.price) * quantities[food.id])}
+                    </span>
+                  </li>
+                ))}
               </ul>
 
               <div className="mt-4 flex items-end justify-between border-t-2 border-navy pt-4">
@@ -510,6 +555,9 @@ function CheckoutPage() {
             },
             { label: 'Rạp', value: `${showtime.room.cinema.name} - ${showtime.room.name}` },
             { label: 'Ghế', value: mySeats.map((seat) => `${seat.rowLabel}${seat.columnNumber}`).join(', ') },
+            ...(selectedFoods.length > 0
+              ? [{ label: 'Bắp nước', value: selectedFoods.map((food) => `${food.name} x ${quantities[food.id]}`).join(', ') }]
+              : []),
           ]}
           onCancel={() => setShowQr(false)}
           onPaid={handlePay}

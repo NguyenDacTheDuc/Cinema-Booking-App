@@ -53,10 +53,18 @@ export interface LatestBooking {
   seats: string[]; // ví dụ ["E5", "E6"]
 }
 
+// Doanh thu bắp nước, top món tính trong 7 ngày gần nhất
+export interface FoodSales {
+  revenueToday: number;
+  revenueThisMonth: number;
+  topFoods: { foodId: number; name: string; quantity: number; revenue: number }[];
+}
+
 export interface DashboardData {
   summary: DashboardSummary;
   revenueByDay: DailySales[];
   topMovies: TopMovie[];
   todayShowtimes: TodayShowtime[];
   latestBookings: LatestBooking[];
+  foodSales: FoodSales;
 }

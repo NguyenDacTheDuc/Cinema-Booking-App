@@ -8,6 +8,11 @@ export function formatDate(value: string | null): string {
   return `${dd}/${mm}/${date.getUTCFullYear()}`;
 }
 
+// 4.333 -> "4,3" (điểm sao trung bình)
+export function formatRating(value: number): string {
+  return value.toLocaleString('vi-VN', { maximumFractionDigits: 1 });
+}
+
 // 190000 hoặc "190000.00" -> "190.000 ₫"
 export function formatMoney(value: number | string | null): string {
   return `${Number(value ?? 0).toLocaleString('vi-VN')} ₫`;

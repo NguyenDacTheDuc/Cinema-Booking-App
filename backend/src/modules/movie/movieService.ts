@@ -4,6 +4,7 @@ import { AppError } from '../../utils/appError';
 import { CreateMovieInput, UpdateMovieInput } from './movieValidator';
 import { getTodayDate } from '../../utils/getTodayDate';
 import { toSearchText } from '../../utils/searchText';
+import { withRatings } from './ratingService';
 
 // Kèm danh sách thể loại (chỉ lấy id, name) mỗi khi trả phim về
 const movieInclude = {
@@ -75,11 +76,13 @@ export async function getMovies(filter: MovieFilter) {
   if (filter.genreId !== undefined) where.genres = { some: { genreId: filter.genreId } };
   if (filter.ageRating !== undefined) where.ageRating = filter.ageRating;
 
-  const movies = await prisma.movie.findMany({
-    where,
-    include: movieInclude,
-    orderBy: { id: 'desc' },
-  });
+  const movies = await withRatings(
+    await prisma.movie.findMany({
+      where,
+      include: movieInclude,
+      orderBy: { id: 'desc' },
+    }),
+  );
   if (filter.search === undefined) return movies;
 
   // PostgreSQL phân biệt hoa thường và dấu tiếng Việt khi tìm kiếm, nên lọc tên phim tại đây
@@ -98,7 +101,8 @@ export async function getMovieById(id: number) {
   if (!movie) {
     throw new AppError('Không tìm thấy phim', 404);
   }
-  return movie;
+  const [movieWithRating] = await withRatings([movie]);
+  return movieWithRating;
 }
 
 export async function createMovie(input: CreateMovieInput) {

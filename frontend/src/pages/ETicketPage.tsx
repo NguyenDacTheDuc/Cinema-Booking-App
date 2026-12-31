@@ -211,7 +211,7 @@ function ETicketPage() {
                 <tr>
                   <th className="px-4 py-2 font-semibold">Ghế</th>
                   <th className="px-4 py-2 font-semibold">Loại ghế</th>
-                  <th className="px-4 py-2 text-right font-semibold">Giá vé</th>
+                  <th className="px-4 py-2 text-right font-semibold">Thành tiền</th>
                 </tr>
               </thead>
               <tbody>
@@ -225,6 +225,14 @@ function ETicketPage() {
                     <td className="px-4 py-2 text-right">{formatMoney(ticket.priceAtBooking)}</td>
                   </tr>
                 ))}
+                {booking.foods.map((item) => (
+                  <tr key={`food-${item.food.id}`} className="border-t border-gray-200">
+                    <td colSpan={2} className="px-4 py-2">
+                      {item.food.name} x {item.quantity}
+                    </td>
+                    <td className="px-4 py-2 text-right">{formatMoney(Number(item.priceAtBooking) * item.quantity)}</td>
+                  </tr>
+                ))}
               </tbody>
               <tfoot>
                 <tr className="border-t-2 border-navy">
@@ -236,6 +244,9 @@ function ETicketPage() {
               </tfoot>
             </table>
           </div>
+          {booking.foods.length > 0 && (
+            <p className="mt-3 text-sm text-navy/60">Đưa mã đặt vé cho nhân viên quầy bắp nước để nhận món.</p>
+          )}
         </section>
 
         {/* Lưu ý */}

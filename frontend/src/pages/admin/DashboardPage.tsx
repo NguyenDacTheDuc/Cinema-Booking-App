@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { getDashboard } from '../../api/dashboardApi'
 import { useFetch } from '../../hooks/useFetch'
-import type { DailySales, LatestBooking, ShowtimeState, TodayShowtime, TopMovie } from '../../types/dashboard'
+import type { DailySales, FoodSales, LatestBooking, ShowtimeState, TodayShowtime, TopMovie } from '../../types/dashboard'
 
 // ======================= Định dạng số, ngày =======================
 
@@ -214,11 +214,52 @@ function TopMovies({ movies }: { movies: TopMovie[] }) {
                   style={{ width: `${(movie.tickets / maxTickets) * 100}%` }}
                 />
               </div>
-              <p className="mt-1 text-sm text-navy/60">{formatMoney(movie.revenue)}</p>
+              <p className="mt-1 text-sm text-navy/60">{formatMoney(movie.revenue)} tiền vé</p>
             </li>
           ))}
         </ol>
       )}
+    </div>
+  )
+}
+
+// ======================= Bắp nước =======================
+
+function FoodSalesCard({ sales }: { sales: FoodSales }) {
+  return (
+    <div className={cardClass}>
+      <h2 className="text-xl font-semibold">Doanh thu bắp nước</h2>
+      <p className="text-sm text-navy/60">Đã nằm trong doanh thu chung ở trên</p>
+
+      <div className="mt-4 grid gap-6 md:grid-cols-3">
+        <div className="flex gap-8 md:flex-col md:gap-4">
+          <div>
+            <p className="text-navy/60">Hôm nay</p>
+            <p className="text-2xl font-bold">{formatMoney(sales.revenueToday)}</p>
+          </div>
+          <div>
+            <p className="text-navy/60">Tháng này</p>
+            <p className="text-2xl font-bold">{formatMoney(sales.revenueThisMonth)}</p>
+          </div>
+        </div>
+        <div className="md:col-span-2">
+          <p className="font-semibold">Món bán chạy 7 ngày qua</p>
+          {sales.topFoods.length === 0 ? (
+            <p className="mt-2 text-navy/60">Chưa bán được món nào trong 7 ngày qua.</p>
+          ) : (
+            <ol className="mt-2 divide-y divide-gray-100">
+              {sales.topFoods.map((food, index) => (
+                <li key={food.foodId} className="flex justify-between gap-4 py-2">
+                  <span>
+                    {index + 1}. {food.name} <span className="text-sm text-navy/60">({food.quantity} phần)</span>
+                  </span>
+                  <span className="whitespace-nowrap font-semibold">{formatMoney(food.revenue)}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      </div>
     </div>
   )
 }
@@ -392,6 +433,7 @@ function DashboardPage() {
         <TopMovies movies={data.topMovies} />
       </div>
 
+      <FoodSalesCard sales={data.foodSales} />
       <TodayShowtimes showtimes={data.todayShowtimes} />
       <LatestBookings bookings={data.latestBookings} />
     </div>

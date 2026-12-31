@@ -5,6 +5,7 @@ const menuItems = [
   { label: 'Trang chủ', to: '/' },
   { label: 'Giới thiệu', to: '/about' },
   { label: 'Lịch chiếu', to: '/showtimes' },
+  { label: 'Bắp nước', to: '/foods' },
   { label: 'Giá vé', to: '/ticket-prices' },
   { label: 'Liên hệ', to: '/contact' },
 ]
@@ -24,7 +25,7 @@ function NavBar() {
                 to={item.to}
                 end={item.to === '/'}
                 className={({ isActive }) =>
-                  `block border-t-4 px-6 py-5 text-lg font-semibold uppercase transition md:px-10 ${
+                  `block border-t-4 px-5 py-5 text-lg font-semibold uppercase transition md:px-7 ${
                     isActive ? 'border-sky text-sky' : 'border-transparent text-navy hover:text-sky'
                   }`
                 }

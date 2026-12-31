@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import * as movieService from './movieService';
+import * as ratingService from './ratingService';
 import { sendSuccess } from '../../utils/apiResponse';
 import { parseId } from '../../utils/parseId';
 import { AppError } from '../../utils/appError';
@@ -60,4 +61,15 @@ export async function deleteMovie(req: Request, res: Response) {
   const id = parseId(req.params.id);
   await movieService.deleteMovie(id);
   sendSuccess(res, { message: 'Xóa phim thành công' });
+}
+
+export async function getMyRatings(req: Request, res: Response) {
+  const ratings = await ratingService.getMyRatings(req.user!.userId);
+  sendSuccess(res, ratings);
+}
+
+export async function rateMovie(req: Request, res: Response) {
+  const id = parseId(req.params.id);
+  const rating = await ratingService.rateMovie(req.user!.userId, id, req.body.stars);
+  sendSuccess(res, rating);
 }

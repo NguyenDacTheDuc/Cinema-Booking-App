@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import type { Movie } from '../../types/movie'
-import { formatDate } from '../../utils/format'
+import { formatDate, formatRating } from '../../utils/format'
 import { getMoviePath, getShowtimePath } from '../../utils/slug'
 
 interface MovieCardProps {
@@ -34,6 +34,11 @@ function MovieCard({ movie }: MovieCardProps) {
       </Link>
       <p className="mt-2">Khởi chiếu: {formatDate(movie.releaseDate)}</p>
       <p className="mt-1">Thời lượng: {movie.duration} phút</p>
+      {movie.averageRating !== null && (
+        <p className="mt-1">
+          <span className="text-amber-400">★</span> {formatRating(movie.averageRating)}/5 ({movie.ratingCount} đánh giá)
+        </p>
+      )}
 
       {/* mt-auto đẩy nút xuống đáy để các nút thẳng hàng dù tên phim dài ngắn khác nhau */}
       <div className="mt-auto pt-6 text-center">

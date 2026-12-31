@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MAX_SEATS_PER_BOOKING } from '../../config/constants';
+import { MAX_FOOD_QUANTITY, MAX_SEATS_PER_BOOKING } from '../../config/constants';
 
 // Gửi danh sách rỗng [] = bỏ chọn hết, nhả toàn bộ ghế đang giữ ở suất này
 export const lockSeatsSchema = z.object({
@@ -10,6 +10,21 @@ export const lockSeatsSchema = z.object({
 
 export const createBookingSchema = z.object({
   showtimeId: z.int('Id suất chiếu phải là số nguyên').positive('Id suất chiếu không hợp lệ'),
+  // Bắp nước mua kèm, không mua thì bỏ trống
+  foods: z
+    .array(
+      z.object({
+        foodId: z.int('Id món phải là số nguyên').positive('Id món không hợp lệ'),
+        quantity: z
+          .int('Số lượng món phải là số nguyên')
+          .min(1, 'Số lượng món phải từ 1 trở lên')
+          .max(MAX_FOOD_QUANTITY, `Mỗi món chỉ được mua tối đa ${MAX_FOOD_QUANTITY} phần`),
+      }),
+      'Danh sách món không hợp lệ',
+    )
+    .max(100, 'Danh sách món quá dài')
+    .refine((items) => new Set(items.map((item) => item.foodId)).size === items.length, 'Danh sách món bị trùng')
+    .default([]),
 });
 
 // Admin xem danh sách đơn: GET /bookings?page=1&pageSize=10&search=...&status=confirmed

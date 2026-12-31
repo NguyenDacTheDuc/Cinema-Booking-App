@@ -7,6 +7,13 @@ export interface BookingTicket {
   seat: { id: number; rowLabel: string; columnNumber: number; seatType: { id: number; name: string } };
 }
 
+// Món mua kèm trong đơn
+export interface BookingFood {
+  quantity: number;
+  priceAtBooking: string; // giá 1 phần chốt lúc mua
+  food: { id: number; name: string };
+}
+
 // Đơn đặt vé (GET /bookings/:id, GET /bookings/me)
 export interface Booking {
   id: number;
@@ -14,7 +21,7 @@ export interface Booking {
   userId: number;
   showtimeId: number;
   createdAt: string; // dạng ISO
-  totalAmount: string; // Decimal nên là chuỗi, ví dụ "190000"
+  totalAmount: string; // tiền vé + bắp nước, Decimal nên là chuỗi, ví dụ "190000"
   status: BookingStatus;
   showtime: {
     id: number;
@@ -25,6 +32,7 @@ export interface Booking {
     room: { id: number; name: string; cinema: { id: number; name: string; address: string } };
   };
   tickets: BookingTicket[];
+  foods: BookingFood[];
 }
 
 // Admin xem tất cả đơn (GET /bookings): kèm thêm người đặt
@@ -58,13 +66,15 @@ export interface SeatMapItem {
   seatType: { id: number; name: string; price: string };
   status: SeatStatus;
   isMine: boolean; // ghế do chính tài khoản đang đăng nhập giữ
-  lockedUntil: string | null; // hạn giữ ghế (chỉ có với ghế của mình), dạng ISO
+  lockedUntil: string | null; // hạn giữ ghế (chỉ có với ghế của mình), dạng ISO, theo đồng hồ máy khách
+  holdMsLeft: number | null; // thời gian giữ còn lại do server tính
 }
 
 // Kết quả giữ ghế (POST /showtimes/:id/seats/lock)
 export interface SeatHold {
   showtimeId: number;
-  lockedUntil: string | null;
+  lockedUntil: string | null; // theo đồng hồ máy khách
+  holdMsLeft: number | null;
   seats: { id: number; rowLabel: string; columnNumber: number; seatType: { id: number; name: string; price: string } }[];
   totalAmount: string;
 }

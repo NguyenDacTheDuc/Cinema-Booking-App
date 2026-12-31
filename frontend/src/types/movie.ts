@@ -21,6 +21,14 @@ export interface Movie {
   endDate: string | null;
   status: MovieStatus;
   genres: { genre: Genre }[];
+  averageRating: number | null; // điểm sao trung bình, null: chưa ai đánh giá
+  ratingCount: number;
+}
+
+// Số sao mình đã chấm cho 1 phim
+export interface MyRating {
+  movieId: number;
+  stars: number;
 }
 
 export interface MovieFilter {

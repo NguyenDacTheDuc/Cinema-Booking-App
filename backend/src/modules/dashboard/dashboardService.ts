@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 import prisma from '../../config/prisma';
-import { formatDate, formatTime, getShowtimeStartAt, timeDateToMinutes } from '../../utils/dateTime';
+import { formatDate, formatTime, getShowtimeEndAt, getShowtimeStartAt } from '../../utils/dateTime';
 import { getTodayDate } from '../../utils/getTodayDate';
 
 const MS_PER_MINUTE = 60 * 1000;
@@ -10,6 +10,7 @@ const VIETNAM_OFFSET_MS = 7 * 60 * MS_PER_MINUTE;
 const REVENUE_DAYS = 30; // biểu đồ doanh thu: 30 ngày gần nhất (frontend tự cắt 7 ngày)
 const TOP_MOVIE_DAYS = 7; // top phim bán chạy: 7 ngày gần nhất
 const TOP_MOVIE_LIMIT = 5;
+const TOP_FOOD_LIMIT = 5; // top món bán chạy, cũng tính trong TOP_MOVIE_DAYS ngày
 const LATEST_BOOKING_LIMIT = 8;
 
 // ======================= Hàm hỗ trợ =======================
@@ -57,6 +58,7 @@ async function getSales(today: Date) {
     select: {
       createdAt: true,
       totalAmount: true,
+      foodAmount: true,
       _count: { select: { tickets: true } },
       showtime: { select: { movie: { select: { id: true, title: true } } } },
     },
@@ -85,7 +87,7 @@ async function getSales(today: Date) {
       const { id, title } = booking.showtime.movie;
       const movie = movies.get(id) ?? { movieId: id, title, tickets: 0, revenue: 0 };
       movie.tickets += tickets;
-      movie.revenue += amount;
+      movie.revenue += amount - Number(booking.foodAmount); // chỉ tính tiền vé
       movies.set(id, movie);
     }
   }
@@ -103,6 +105,43 @@ async function getRevenueThisMonth(today: Date) {
     _sum: { totalAmount: true },
   });
   return Number(result._sum.totalAmount ?? 0);
+}
+
+// ======================= Bắp nước =======================
+
+// Doanh thu bắp nước hôm nay, tháng này và các món bán chạy
+async function getFoodSales(today: Date) {
+  const firstDayOfMonth = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
+  const sumFrom = (from: Date) =>
+    prisma.booking.aggregate({
+      where: { status: 'confirmed', createdAt: { gte: startOfVietnamDay(from) } },
+      _sum: { foodAmount: true },
+    });
+
+  const [todaySum, monthSum, soldFoods] = await Promise.all([
+    sumFrom(today),
+    sumFrom(firstDayOfMonth),
+    prisma.bookingFood.findMany({
+      where: {
+        booking: { status: 'confirmed', createdAt: { gte: startOfVietnamDay(addDays(today, -(TOP_MOVIE_DAYS - 1))) } },
+      },
+      select: { quantity: true, priceAtBooking: true, food: { select: { id: true, name: true } } },
+    }),
+  ]);
+
+  const foods = new Map<number, { foodId: number; name: string; quantity: number; revenue: number }>();
+  for (const { food, quantity, priceAtBooking } of soldFoods) {
+    const item = foods.get(food.id) ?? { foodId: food.id, name: food.name, quantity: 0, revenue: 0 };
+    item.quantity += quantity;
+    item.revenue += quantity * Number(priceAtBooking);
+    foods.set(food.id, item);
+  }
+
+  return {
+    revenueToday: Number(todaySum._sum.foodAmount ?? 0),
+    revenueThisMonth: Number(monthSum._sum.foodAmount ?? 0),
+    topFoods: [...foods.values()].sort((a, b) => b.quantity - a.quantity || b.revenue - a.revenue).slice(0, TOP_FOOD_LIMIT),
+  };
 }
 
 // ======================= Phim =======================
@@ -159,9 +198,7 @@ async function getTodayShowtimes(today: Date) {
 
   return showtimes.map((showtime) => {
     const startAt = getShowtimeStartAt(today, showtime.startTime).getTime();
-    let durationMinutes = timeDateToMinutes(showtime.endTime) - timeDateToMinutes(showtime.startTime);
-    if (durationMinutes <= 0) durationMinutes += 24 * 60; // suất chiếu kết thúc sau nửa đêm
-    const endAt = startAt + durationMinutes * MS_PER_MINUTE;
+    const endAt = getShowtimeEndAt({ showDate: today, startTime: showtime.startTime, endTime: showtime.endTime }).getTime();
 
     let state: ShowtimeState = 'ended';
     if (now < startAt) state = 'upcoming';
@@ -230,12 +267,13 @@ async function getLatestBookings() {
 export async function getDashboard() {
   const today = getTodayDate();
 
-  const [sales, revenueThisMonth, movieCount, todayShowtimes, latestBookings] = await Promise.all([
+  const [sales, revenueThisMonth, movieCount, todayShowtimes, latestBookings, foodSales] = await Promise.all([
     getSales(today),
     getRevenueThisMonth(today),
     countMovies(today),
     getTodayShowtimes(today),
     getLatestBookings(),
+    getFoodSales(today),
   ]);
 
   const { revenueByDay, topMovies } = sales;
@@ -259,5 +297,6 @@ export async function getDashboard() {
     topMovies,
     todayShowtimes,
     latestBookings,
+    foodSales,
   };
 }

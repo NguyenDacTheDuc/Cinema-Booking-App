@@ -10,6 +10,7 @@ const adminMenu = [
   { label: 'Rạp chiếu', to: '/admin/cinemas' },
   { label: 'Loại ghế', to: '/admin/seat-types' },
   { label: 'Suất chiếu', to: '/admin/showtimes' },
+  { label: 'Bắp nước', to: '/admin/foods' },
   { label: 'Đơn đặt vé', to: '/admin/bookings' },
 ]
 

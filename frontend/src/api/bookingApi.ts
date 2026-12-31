@@ -2,6 +2,13 @@ import axiosClient from './axiosClient';
 import type { ApiResponse } from '../types/api';
 import type { AdminBookingPage, AdminBookingQuery, Booking, SeatHold, SeatMapItem } from '../types/booking';
 
+// Đồng hồ máy khách có thể nhanh hoặc chậm hơn server, nên tính lại hạn giữ ghế theo đồng hồ máy khách
+// từ thời gian còn lại mà server trả về. Nếu không, máy nhanh 1 phút sẽ chỉ thấy đếm từ 4:00.
+function withLocalDeadline<T extends { lockedUntil: string | null; holdMsLeft: number | null }>(item: T): T {
+  if (item.holdMsLeft === null) return item;
+  return { ...item, lockedUntil: new Date(Date.now() + item.holdMsLeft).toISOString() };
+}
+
 // Admin: đơn đặt vé theo từng trang, mới nhất trước
 export async function getAdminBookings(params: AdminBookingQuery): Promise<AdminBookingPage> {
   const res = await axiosClient.get<ApiResponse<AdminBookingPage>>('/bookings', { params });
@@ -20,20 +27,20 @@ export async function getBookingById(id: number): Promise<Booking> {
   return res.data.data;
 }
 
-// Khách hàng: thanh toán các ghế đang giữ ở 1 suất chiếu, tạo đơn và trả về đơn vừa tạo
-export async function createBooking(showtimeId: number): Promise<Booking> {
-  const res = await axiosClient.post<ApiResponse<Booking>>('/bookings', { showtimeId });
+// Khách hàng: thanh toán các ghế đang giữ ở 1 suất chiếu kèm bắp nước, tạo đơn và trả về đơn vừa tạo
+export async function createBooking(showtimeId: number, foods: { foodId: number; quantity: number }[]): Promise<Booking> {
+  const res = await axiosClient.post<ApiResponse<Booking>>('/bookings', { showtimeId, foods });
   return res.data.data;
 }
 
 // Sơ đồ ghế của 1 suất chiếu. Có đăng nhập thì backend đánh dấu thêm ghế của mình (isMine)
 export async function getSeatMap(showtimeId: number): Promise<SeatMapItem[]> {
   const res = await axiosClient.get<ApiResponse<SeatMapItem[]>>(`/showtimes/${showtimeId}/seats`);
-  return res.data.data;
+  return res.data.data.map(withLocalDeadline);
 }
 
 // Giữ ghế: gửi toàn bộ danh sách ghế đang chọn (0-8 ghế, rỗng = nhả hết)
 export async function lockSeats(showtimeId: number, seatIds: number[]): Promise<SeatHold> {
   const res = await axiosClient.post<ApiResponse<SeatHold>>(`/showtimes/${showtimeId}/seats/lock`, { seatIds });
-  return res.data.data;
+  return withLocalDeadline(res.data.data);
 }

@@ -3,7 +3,7 @@ import { Link, useLocation, useParams } from 'react-router'
 import { getMovieById, getMovies } from '../api/movieApi'
 import MovieSection from '../components/movie/MovieSection'
 import { useFetch } from '../hooks/useFetch'
-import { formatDate } from '../utils/format'
+import { formatDate, formatRating } from '../utils/format'
 import { getShowtimePath, toSlug } from '../utils/slug'
 
 // Ý nghĩa các mức phân loại độ tuổi
@@ -176,6 +176,16 @@ function MovieDetailPage() {
               </div>
 
               <h1 className="mt-3 text-3xl font-bold uppercase leading-tight md:text-4xl">{movie.title}</h1>
+              <p className="mt-3 text-lg text-white/80">
+                <span className="text-2xl text-amber-400">★</span>{' '}
+                {movie.averageRating !== null ? (
+                  <>
+                    <span className="font-bold text-white">{formatRating(movie.averageRating)}</span>/5 ({movie.ratingCount} đánh giá)
+                  </>
+                ) : (
+                  'Chưa có đánh giá'
+                )}
+              </p>
 
               <dl className="mt-6 space-y-3 text-lg">
                 <InfoRow label="Thể loại" value={genres} />

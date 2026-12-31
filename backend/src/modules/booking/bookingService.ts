@@ -65,6 +65,10 @@ const bookingInclude = {
     },
     orderBy: ticketOrderBy,
   },
+  foods: {
+    select: { quantity: true, priceAtBooking: true, food: { select: { id: true, name: true } } },
+    orderBy: { foodId: 'asc' },
+  },
 } satisfies Prisma.BookingInclude;
 
 // Admin xem tất cả đơn: kèm thêm người đặt
@@ -89,6 +93,12 @@ function formatBooking<T extends BookingWithRelations>(booking: T) {
 }
 
 // ======================= Hàm hỗ trợ =======================
+
+// Thời gian giữ ghế còn lại. Trả kèm lockedUntil vì đồng hồ máy khách có thể lệch với server,
+// frontend đếm ngược theo số này mới đúng.
+function getHoldMsLeft(lockedUntil: Date | null): number | null {
+  return lockedUntil && Math.max(lockedUntil.getTime() - Date.now(), 0);
+}
 
 // Sinh mã đặt vé ngẫu nhiên (randomInt của crypto, không đoán trước được như Math.random)
 function generateBookingCode(): string {
@@ -144,6 +154,7 @@ async function getMyHold(userId: number, showtimeId: number) {
     showtimeId,
     // Các ghế giữ cùng lúc nên có chung hạn giữ, frontend dùng để đếm ngược
     lockedUntil: tickets[0]?.lockedUntil ?? null,
+    holdMsLeft: getHoldMsLeft(tickets[0]?.lockedUntil ?? null),
     seats: tickets.map((ticket) => ticket.seat),
     totalAmount,
   };
@@ -202,6 +213,7 @@ export async function getSeatMap(showtimeId: number, userId: number | null) {
       status: ticket.status,
       isMine,
       lockedUntil: isMine ? ticket.lockedUntil : null,
+      holdMsLeft: isMine ? getHoldMsLeft(ticket.lockedUntil) : null,
     };
   });
 }
@@ -305,7 +317,7 @@ export async function lockSeats(userId: number, showtimeId: number, input: LockS
 
 // Chuyển các ghế khách đang giữ (còn hạn) thành vé đã đặt và tạo đơn, tất cả trong 1 transaction.
 // Trả về id đơn, hoặc null nếu khách không còn giữ ghế nào.
-async function bookHeldTickets(userId: number, showtimeId: number): Promise<number | null> {
+async function bookHeldTickets(userId: number, { showtimeId, foods }: CreateBookingInput): Promise<number | null> {
   return prisma.$transaction(async (tx) => {
     const now = new Date();
 
@@ -333,10 +345,30 @@ async function bookHeldTickets(userId: number, showtimeId: number): Promise<numb
       }
     }
 
+    // Bắp nước mua kèm: lấy giá từ database, không tin giá phía khách gửi lên
+    const foodItems = await tx.food.findMany({
+      where: { id: { in: foods.map((item) => item.foodId) }, status: 'active' },
+      select: { id: true, price: true },
+    });
+    if (foodItems.length !== foods.length) {
+      throw new AppError('Có món vừa ngừng bán, vui lòng tải lại trang và chọn lại', 409);
+    }
+    const priceByFood = new Map(foodItems.map((food) => [food.id, food.price]));
+    const bookingFoods = foods.map(({ foodId, quantity }) => ({ foodId, quantity, priceAtBooking: priceByFood.get(foodId)! }));
+    const foodAmount = bookingFoods.reduce((sum, item) => sum.plus(item.priceAtBooking.times(item.quantity)), new Prisma.Decimal(0));
+
     // Chưa tích hợp cổng thanh toán: tạo đơn ở trạng thái đã xác nhận luôn.
     // (pending để dành cho lúc chờ cổng thanh toán báo kết quả)
     const booking = await tx.booking.create({
-      data: { bookingCode: generateBookingCode(), userId, showtimeId, totalAmount, status: 'confirmed' },
+      data: {
+        bookingCode: generateBookingCode(),
+        userId,
+        showtimeId,
+        totalAmount: totalAmount.plus(foodAmount),
+        foodAmount,
+        status: 'confirmed',
+        foods: { createMany: { data: bookingFoods } },
+      },
       select: { id: true },
     });
 
@@ -374,7 +406,7 @@ export async function createBooking(userId: number, input: CreateBookingInput) {
   let bookingId: number | null = null;
   for (let attempt = 1; attempt <= MAX_BOOKING_CODE_ATTEMPTS; attempt++) {
     try {
-      bookingId = await bookHeldTickets(userId, showtimeId);
+      bookingId = await bookHeldTickets(userId, input);
       break;
     } catch (err) {
       // Trùng mã đặt vé: toàn bộ đã được hủy (rollback), sinh mã mới và làm lại

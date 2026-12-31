@@ -10,6 +10,7 @@ import NoticeModal from '../components/common/NoticeModal'
 import { useAuth } from '../hooks/useAuth'
 import { useFetch } from '../hooks/useFetch'
 import type { SeatMapItem } from '../types/booking'
+import { getHoldSecondsLeft } from '../utils/seatHold'
 import { toSeatSlots } from '../utils/seatSlots'
 import { formatMoney } from '../utils/format'
 
@@ -90,7 +91,7 @@ function BookingPage() {
 
   const startAt = showtime ? new Date(`${showtime.showDate}T${showtime.startTime}:00+07:00`).getTime() : 0
   const salesClosed = showtime !== null && now >= startAt - BOOKING_CLOSE_MINUTES * 60 * 1000
-  const secondsLeft = lockedUntil ? Math.max(0, Math.floor((new Date(lockedUntil).getTime() - now) / 1000)) : null
+  const secondsLeft = lockedUntil ? getHoldSecondsLeft(lockedUntil, now) : null
   const holdActive = mySeatIds.length > 0 && secondsLeft !== null && secondsLeft > 0
 
   // Hẹn giờ đúng lúc hết hạn giữ ghế: báo cho khách và tải lại sơ đồ (backend tự nhả ghế hết hạn)

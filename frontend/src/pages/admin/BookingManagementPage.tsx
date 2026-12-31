@@ -104,7 +104,7 @@ function BookingDetailModal({ booking, onClose }: { booking: AdminBooking; onClo
           <tr>
             <th className="px-4 py-2 font-semibold">Ghế</th>
             <th className="px-4 py-2 font-semibold">Loại ghế</th>
-            <th className="px-4 py-2 text-right font-semibold">Giá vé</th>
+            <th className="px-4 py-2 text-right font-semibold">Thành tiền</th>
           </tr>
         </thead>
         <tbody>
@@ -118,11 +118,19 @@ function BookingDetailModal({ booking, onClose }: { booking: AdminBooking; onClo
               <td className="px-4 py-2 text-right">{formatMoney(ticket.priceAtBooking)}</td>
             </tr>
           ))}
+          {booking.foods.map((item) => (
+            <tr key={`food-${item.food.id}`} className="border-t border-gray-200">
+              <td colSpan={2} className="px-4 py-2">
+                {item.food.name} x {item.quantity}
+              </td>
+              <td className="px-4 py-2 text-right">{formatMoney(Number(item.priceAtBooking) * item.quantity)}</td>
+            </tr>
+          ))}
         </tbody>
         <tfoot>
           <tr className="border-t-2 border-navy">
             <td colSpan={2} className="px-4 py-3 font-semibold">
-              Tổng cộng ({booking.tickets.length} vé)
+              Tổng cộng ({booking.tickets.length} vé{booking.foods.length > 0 && ' và bắp nước'})
             </td>
             <td className="px-4 py-3 text-right text-xl font-bold text-title">{formatMoney(booking.totalAmount)}</td>
           </tr>

@@ -9,6 +9,7 @@ import BookingManagementPage from './pages/admin/BookingManagementPage'
 import CinemaManagementPage from './pages/admin/CinemaManagementPage'
 import CinemaRoomsPage from './pages/admin/CinemaRoomsPage'
 import DashboardPage from './pages/admin/DashboardPage'
+import FoodManagementPage from './pages/admin/FoodManagementPage'
 import GenreManagementPage from './pages/admin/GenreManagementPage'
 import MovieManagementPage from './pages/admin/MovieManagementPage'
 import RoomSeatsPage from './pages/admin/RoomSeatsPage'
@@ -21,6 +22,7 @@ import ProfilePage from './pages/account/ProfilePage'
 import AboutPage from './pages/AboutPage'
 import BookingPage from './pages/BookingPage'
 import CheckoutPage from './pages/CheckoutPage'
+import FoodMenuPage from './pages/FoodMenuPage'
 import ContactPage from './pages/ContactPage'
 import ETicketPage from './pages/ETicketPage'
 import ForgotPasswordPage from './pages/ForgotPasswordPage'
@@ -50,6 +52,7 @@ function App() {
           <Route path="showtimes" element={<ShowtimesPage />} />
           <Route path="showtime/:slug" element={<ShowtimesPage />} />
           <Route path="booking/:showtimeId" element={<BookingPage />} />
+          <Route path="foods" element={<FoodMenuPage />} />
           <Route path="ticket-prices" element={<TicketPricesPage />} />
           <Route path="contact" element={<ContactPage />} />
           <Route path="login" element={<LoginPage />} />
@@ -87,6 +90,7 @@ function App() {
             <Route path="cinemas/:cinemaId/rooms/:roomId" element={<RoomSeatsPage />} />
             <Route path="seat-types" element={<SeatTypeManagementPage />} />
             <Route path="showtimes" element={<ShowtimeManagementPage />} />
+            <Route path="foods" element={<FoodManagementPage />} />
             <Route path="bookings" element={<BookingManagementPage />} />
             {/* Các trang quản lý chưa làm tạm hiện dòng thông báo */}
             <Route path="*" element={<p className="text-lg text-navy/60">Chức năng này đang được xây dựng.</p>} />

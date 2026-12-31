@@ -3,6 +3,7 @@ export const CLEANING_MINUTES = 15;
 export const SEAT_LOCK_MINUTES = 5;
 export const ONLINE_SALES_CUTOFF_MINUTES = 15;
 export const MAX_SEATS_PER_BOOKING = 8;
+export const MAX_FOOD_QUANTITY = 10; // số phần tối đa của mỗi món trong 1 đơn
 
 // Giới hạn số lần đăng nhập sai
 export const LOGIN_WINDOW_MINUTES = 15;
